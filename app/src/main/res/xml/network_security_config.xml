@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  事实说明：
+  - 全应用禁止明文 HTTP（cleartextTrafficPermitted=false）。
+  - Android 的 network-security-config 无法把 HTTPS 出站“白名单”到某个域名，
+    所以这里的证据不是域名限制，而是：业务代码不含任何网络调用，
+    INTERNET 权限仅由 Play Billing 的 HTTPS 请求使用。
+  - 想进一步收紧，可在付费代码里用 OkHttp 的 NetworkInterceptor 记录真实出站域名并加断言。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

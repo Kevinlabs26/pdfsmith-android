@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  UI 文案。措辞参考了 Folio / PaperKnife 的实测文案结构（见 recon 报告），
+  但全部自行重写，不复制原文。
+
+  三条原则，来自逆向观察：
+   1. 失败时给可执行路径，不给"失败"两个字
+   2. 进度提示写出具体目标（Fitting under 2 MB），不写"处理中"
+   3. 隐私断言写成可验证的事实，不写成承诺
+-->
+<resources>
+    <string name="app_name">PDF Smith</string>
+    <string name="tagline">No ads. No account. Files never leave your phone.</string>
+    <string name="home_privacy_line">Works offline. Your documents stay on this device.</string>
+
+    <!-- 工具名 -->
+    <string name="tool_compress">Compress</string>
+    <string name="tool_compress_desc">Shrink to a size that fits</string>
+    <string name="tool_merge">Merge</string>
+    <string name="tool_merge_desc">Combine several PDFs</string>
+    <string name="tool_split">Split</string>
+    <string name="tool_split_desc">Extract a page range</string>
+    <string name="tool_organize">Organize</string>
+    <string name="tool_organize_desc">Reorder, rotate, delete pages</string>
+    <string name="tool_ocr">OCR</string>
+    <string name="tool_ocr_desc">Make text searchable</string>
+    <string name="tool_fill">Fill &amp; Sign</string>
+    <string name="tool_fill_desc">Forms and signatures</string>
+    <string name="tool_next_step">next step</string>
+
+    <!-- 导航 -->
+    <string name="nav_home">Home</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- 通用 -->
+    <string name="action_share">Share</string>
+    <string name="action_open">Open</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_try_again">Try again</string>
+    <string name="action_done">Done</string>
+    <string name="a11y_show_password">Show password</string>
+    <string name="a11y_hide_password">Hide password</string>
+
+    <!-- 选文件 -->
+    <string name="pick_pdf">Choose a PDF</string>
+    <string name="pick_another">Choose another</string>
+    <string name="pick_pdfs">Add PDFs</string>
+    <string name="file_meta">%1$s · %2$d pages</string>
+
+    <!-- 压缩：档位 -->
+    <string name="compress_quality">Quality</string>
+    <string name="quality_high">High</string>
+    <string name="quality_high_hint">Best quality for printing</string>
+    <string name="quality_balanced">Balanced</string>
+    <string name="quality_balanced_hint">Good quality, much smaller file</string>
+    <string name="quality_small">Small</string>
+    <string name="quality_small_hint">Smallest file, good for uploads</string>
+
+    <!-- 压缩：目标体积 -->
+    <string name="compress_max_size">Max file size</string>
+    <string name="compress_size_none">None</string>
+    <string name="compress_size_custom">Custom</string>
+    <string name="compress_size_range_hint">Between %1$s and %2$s</string>
+    <string name="compress_size_error">Enter a size between %1$s and %2$s</string>
+    <string name="compress_lower_quality_hint">Quality drops automatically if the file would exceed this.</string>
+    <string name="compress_lossy_warning">Text becomes an image after compressing, so it is no longer selectable or searchable.</string>
+
+    <!-- 压缩：估算 -->
+    <string name="estimate_running">Estimating size…</string>
+    <string name="estimate_label">Estimated result</string>
+    <string name="estimate_reduction">About %1$d%% smaller</string>
+    <string name="estimate_detail">Based on %1$d of %2$d pages</string>
+    <string name="estimate_grow">This PDF is already about as small as it gets as an image.</string>
+
+    <!-- 压缩：执行 -->
+    <string name="compress_action">Compress</string>
+    <string name="compress_running">Compressing…</string>
+    <string name="progress_fitting">Fitting under %1$s…</string>
+    <string name="progress_page">Page %1$d of %2$d</string>
+    <string name="progress_on_device">Made on this device. Nothing is uploaded.</string>
+
+    <!-- 压缩：结果 -->
+    <string name="result_title">Done</string>
+    <string name="result_size_change">%1$s → %2$s</string>
+    <string name="result_detail">%1$s · %2$d pages</string>
+    <string name="result_saved_to">Saved to Downloads/PDF Smith</string>
+    <string name="result_saved_to_legacy">Saved to the app folder / Download/PDF Smith</string>
+
+    <!-- 压缩：未达标时的补救路径（这是重点，不要写成"压缩失败"） -->
+    <string name="result_over_limit">Still over your %1$s limit</string>
+    <string name="result_over_limit_hint">The site you are uploading to may reject this file.</string>
+    <string name="result_try_smaller">Try the Small setting</string>
+    <string name="result_remove_pages">Remove pages first</string>
+    <string name="result_raise_limit">Or raise the limit and try again</string>
+
+    <!-- 压缩：纯文字 PDF 压不动 -->
+    <string name="result_already_optimal">This PDF already compresses well</string>
+    <string name="result_already_optimal_hint">It is mostly text, or it was optimized before. Compressing it to an image would make it bigger or break text selection.</string>
+
+    <!-- 错误 -->
+    <string name="error_title">Couldn\'t finish</string>
+    <string name="error_body">Something went wrong. Your original file is untouched.</string>
+    <string name="error_storage_title">Not enough storage</string>
+    <string name="error_storage_body">Free up about %1$s and try again.</string>
+    <string name="error_cannot_read">Couldn\'t read that file. Try picking it again.</string>
+
+    <!-- 合并 -->
+    <string name="merge_action">Merge %1$d files</string>
+    <string name="merge_running">Merging…</string>
+    <string name="merge_need_two">Pick at least two PDFs</string>
+    <string name="merge_selected">%1$d selected</string>
+
+    <!-- 拆分 -->
+    <string name="split_pages_label">Pages, e.g. 1-3,7,9-</string>
+    <string name="split_selected_count">%1$d pages selected</string>
+    <string name="split_nothing_selected">Nothing selected</string>
+    <string name="split_action">Extract pages</string>
+    <string name="split_running">Extracting…</string>
+
+    <!-- 整理 -->
+    <string name="organize_action">Save new PDF</string>
+    <string name="organize_running">Saving…</string>
+    <string name="organize_page_label">p%1$d</string>
+
+    <!-- 历史 -->
+    <string name="history_empty">Nothing here yet</string>
+    <string name="history_empty_body">Everything you make shows up here.</string>
+    <string name="history_interrupted">Didn\'t finish</string>
+    <string name="history_interrupted_body">This one was interrupted. The original file is untouched.</string>
+
+    <!-- 设置 -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_privacy_headline">Your files stay on this device</string>
+    <string name="settings_privacy_body">No account. No ads. No tracking. Compression, merging and splitting all run locally.</string>
+    <string name="settings_privacy_network">The app declares internet access for one reason only: Google Play needs it to validate purchases. No document is ever uploaded.</string>
+    <string name="settings_output">Output</string>
+    <string name="settings_output_body">Results are saved to Downloads/PDF Smith.</string>
+    <string name="settings_build">Build</string>
+    <string name="settings_version">Version %1$s (%2$d)</string>
+
+    <!-- ============ OCR ============ -->
+    <string name="ocr_title">Make searchable</string>
+    <string name="ocr_explain">Adds an invisible text layer on top of each page. The PDF looks identical, but its text can now be selected, copied and searched.</string>
+    <string name="ocr_mode_searchable">Searchable PDF</string>
+    <string name="ocr_mode_searchable_hint">Keeps the pages as they are, adds a hidden text layer.</string>
+    <string name="ocr_mode_text">Text only</string>
+    <string name="ocr_mode_text_hint">Extracts the text and lets you copy or save it. The PDF is not changed.</string>
+    <string name="ocr_language_note">Recognises Latin script: English, and numbers and symbols. Other scripts are not supported yet.</string>
+    <string name="ocr_action">Recognise text</string>
+    <string name="ocr_running">Reading page %1$d of %2$d…</string>
+    <string name="ocr_progress">Page %1$d of %2$d</string>
+    <string name="ocr_done">Recognised %1$d words across %2$d pages</string>
+    <string name="ocr_empty_page">No text found on this page</string>
+    <string name="ocr_copy">Copy text</string>
+    <string name="ocr_copied">Copied to clipboard</string>
+    <string name="ocr_save_txt">Save as .txt</string>
+    <string name="ocr_preview">Extracted text</string>
+
+    <!-- ============ 填表 / 签名 ============ -->
+    <string name="fill_title">Fill &amp; Sign</string>
+    <string name="fill_no_fields">This PDF has no form fields. You can still add a signature.</string>
+    <string name="fill_fields_header">Form fields</string>
+    <string name="fill_field_count">%1$d fields</string>
+    <string name="fill_signature_header">Signature</string>
+    <string name="fill_tab_signature">Signature</string>
+    <string name="fill_tab_initials">Initials</string>
+    <string name="fill_draw_here">Draw your %1$s here</string>
+    <string name="fill_draw_signature">signature</string>
+    <string name="fill_draw_initials">initials</string>
+    <string name="fill_clear">Clear</string>
+    <string name="fill_saved_signature">Saved %1$s</string>
+    <string name="fill_use_saved">Use saved %1$s</string>
+    <string name="fill_forget">Forget saved %1$s</string>
+    <string name="fill_place_header">Place it</string>
+    <string name="fill_place_hint">Tap the page where the %1$s should go, then drag to position it.</string>
+    <string name="fill_page_of">Page %1$d of %2$d</string>
+    <string name="fill_size">Size</string>
+    <string name="fill_remove_placement">Remove</string>
+    <string name="fill_action">Save with signature</string>
+    <string name="fill_running">Saving…</string>
+    <string name="fill_nothing_to_do">Fill a field or add a signature first</string>
+    <string name="fill_reset_page">Reset page</string>
+
+    <!-- ============ 首页新增两项 ============ -->
+    <string name="tool_ocr_ready">Make text searchable</string>
+    <string name="tool_fill_ready">Fill forms, add signature</string>
+
+    <!-- ============ 涂黑 ============ -->
+    <string name="tool_redact">Redact</string>
+    <string name="tool_redact_desc">Permanently black out sensitive text</string>
+    <string name="redact_title">Redact</string>
+    <string name="redact_mode_manual">Box by hand</string>
+    <string name="redact_mode_manual_hint">Tap and drag on the page to cover what you want hidden.</string>
+    <string name="redact_mode_search">Find by text</string>
+    <string name="redact_mode_search_hint">Type a word or number. Every match gets covered. Reads the page first, which takes a moment.</string>
+    <string name="redact_search_label">Text to hide</string>
+    <string name="redact_search_case">Match case</string>
+    <string name="redact_explain_title">This is not a black box drawn on top</string>
+    <string name="redact_explain_body">The page is turned into an image and its original contents are deleted, so the hidden text cannot be selected, copied or searched — by anyone, with any reader. That page also stops being selectable text.</string>
+    <string name="redact_drag_hint">Drag on the page to draw a box</string>
+    <string name="redact_region_count">%1$d area(s) marked</string>
+    <string name="redact_undo">Undo last</string>
+    <string name="redact_clear_page">Clear page</string>
+    <string name="redact_flatten_all">Also flatten untouched pages</string>
+    <string name="redact_flatten_all_hint">Safer if the hidden text might repeat, but the file gets larger and all pages lose selectable text.</string>
+    <string name="redact_action">Redact permanently</string>
+    <string name="redact_running">Redacting…</string>
+    <string name="redact_found">%1$d match(es) on %2$d page(s)</string>
+    <string name="redact_no_match">Nothing matched. Try a shorter search term.</string>
+    <string name="redact_done">Redacted %1$d area(s) across %2$d page(s)</string>
+
+    <!-- ============ 加密 ============ -->
+    <string name="tool_protect">Password</string>
+    <string name="tool_protect_desc">Lock a PDF, or remove a lock</string>
+    <string name="protect_title">Password</string>
+    <string name="protect_mode_lock">Lock</string>
+    <string name="protect_mode_unlock">Unlock</string>
+    <string name="protect_password">Password</string>
+    <string name="protect_password_confirm">Repeat password</string>
+    <string name="protect_password_mismatch">Passwords do not match</string>
+    <string name="protect_password_empty">Enter a password</string>
+    <string name="protect_owner_password">Owner password (optional)</string>
+    <string name="protect_owner_hint">Set a different one only if you want others to open the file but not change its permissions.</string>
+    <string name="protect_strength_empty"></string>
+    <string name="protect_strength_weak">Weak</string>
+    <string name="protect_strength_fair">Fair</string>
+    <string name="protect_strength_strong">Strong</string>
+    <string name="protect_perms_header">Allow the reader to</string>
+    <string name="protect_allow_print">Print</string>
+    <string name="protect_allow_copy">Copy text and images</string>
+    <string name="protect_allow_modify">Modify the document</string>
+    <string name="protect_allow_annotate">Add comments</string>
+    <string name="protect_note">AES-128. Strong enough to stop casual access. It will not stop someone determined to break it.</string>
+    <string name="protect_unlock_password">Current password</string>
+    <string name="protect_unlock_wrong">That password did not work</string>
+    <string name="protect_already_locked">This file is already password protected</string>
+    <string name="protect_not_locked">This file has no password</string>
+    <string name="protect_lock_action">Lock file</string>
+    <string name="protect_unlock_action">Remove password</string>
+    <string name="protect_running">Working…</string>
+    <string name="protect_done_locked">Locked. You will need the password to open it.</string>
+    <string name="protect_done_unlocked">Password removed.</string>
+
+    <!-- ============ 水印 ============ -->
+    <string name="tool_watermark">Watermark</string>
+    <string name="tool_watermark_desc">Stamp text across pages</string>
+    <string name="wm_title">Watermark</string>
+    <string name="wm_text_label">Watermark text</string>
+    <string name="wm_text_default">CONFIDENTIAL</string>
+    <string name="wm_size">Size</string>
+    <string name="wm_opacity">Opacity</string>
+    <string name="wm_rotation">Angle</string>
+    <string name="wm_tiled">Repeat across the page</string>
+    <string name="wm_color">Colour</string>
+    <string name="wm_latin_only">Watermark text supports Latin letters, digits and symbols. Other scripts are replaced with question marks.</string>
+    <string name="wm_action">Add watermark</string>
+    <string name="wm_running">Stamping…</string>
+    <string name="wm_done">Watermark added to %1$d page(s)</string>
+
+    <!-- ============ 页码 ============ -->
+    <string name="tool_pagenum">Page numbers</string>
+    <string name="tool_pagenum_desc">Number the pages</string>
+    <string name="pn_title">Page numbers</string>
+    <string name="pn_format">Format</string>
+    <string name="pn_format_n">1, 2, 3</string>
+    <string name="pn_format_n_of_total">1 / 12</string>
+    <string name="pn_format_page_n">Page 1</string>
+    <string name="pn_position">Position</string>
+    <string name="pn_pos_bottom_center">Bottom centre</string>
+    <string name="pn_pos_bottom_right">Bottom right</string>
+    <string name="pn_pos_top_center">Top centre</string>
+    <string name="pn_pos_top_right">Top right</string>
+    <string name="pn_skip_first">Skip the first page</string>
+    <string name="pn_start_from">Start counting at</string>
+    <string name="pn_action">Add page numbers</string>
+    <string name="pn_running">Numbering…</string>
+    <string name="pn_done">Numbered %1$d page(s)</string>
+</resources>

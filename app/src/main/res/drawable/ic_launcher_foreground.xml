@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自适应图标前景：安全区为中心 72x72（视口 108x108） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="18">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M26,6h28l20,20v48c0,2.2 -1.8,4 -4,4H26c-2.2,0 -4,-1.8 -4,-4V10c0,-2.2 1.8,-4 4,-4z" />
+        <path
+            android:fillColor="#B8C0CC"
+            android:pathData="M54,6l20,20H54z" />
+        <path
+            android:fillColor="#1B1B1F"
+            android:pathData="M32,44h32v5H32zM32,56h32v5H32zM32,68h20v5H32z" />
+    </group>
+</vector>

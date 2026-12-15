@@ -1,0 +1,32 @@
+# 本地/CI 用的 JDK 与 SDK 配置不要提交
+local.properties
+
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild
+.cxx
+
+# 产物
+*.apk
+*.aab
+release/
+
+# 签名材料 —— 绝对不能提交
+*.keystore
+*.jks
+keystore.properties
+signing.properties
+
+# 我的分析产物（在仓库外，保险起见也排除）
+recon/
+intel.json
+decomp/
+apks/
