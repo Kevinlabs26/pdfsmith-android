@@ -43,16 +43,58 @@ jobs:
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
-      # 这些是编译必需但不在仓库里的东西
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept SDK licenses
-        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
-
-      - name: Install SDK platform 35
+      # GitHub 的 ubuntu runner 已预装 Android SDK，不用 android-actions/setup-android。
+      # 那个 action 内部会执行 `sdkmanager tools`，而 tools 包在新版 sdkmanager 里
+      # 已被移除，直接 exit 1 —— 它反而是故障源。
+      - name: Locate Android SDK
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" | tail -5
+          set -euo pipefail
+          if [ -z "${ANDROID_HOME:-}" ]; then
+            for d in /usr/local/lib/android/sdk "$HOME/Android/Sdk" /opt/android-sdk; do
+              if [ -d "$d" ]; then export ANDROID_HOME="$d"; break; fi
+            done
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          if [ -z "${ANDROID_HOME:-}" ]; then
+            echo "::error::Android SDK not found on runner"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "--- platforms ---"; ls "$ANDROID_HOME/platforms" 2>/dev/null || echo none
+          echo "--- build-tools ---"; ls "$ANDROID_HOME/build-tools" 2>/dev/null || echo none
+          echo "--- cmdline-tools ---"; ls "$ANDROID_HOME/cmdline-tools" 2>/dev/null || echo none
+
+      - name: Accept licenses and ensure platform 35
+        run: |
+          set -euo pipefail
+          # sdkmanager 的路径在不同 runner 镜像里不一样，探一遍
+          SDKM=""
+          for c in "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+                   "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" \
+                   "$(command -v sdkmanager || true)"; do
+            if [ -n "$c" ] && [ -x "$c" ]; then SDKM="$c"; break; fi
+          done
+          if [ -z "$SDKM" ]; then
+            echo "sdkmanager not found; relying on preinstalled SDK"
+            exit 0
+          fi
+          echo "using $SDKM"
+          # licenses 这一步允许失败：预装镜像通常已经接受过
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          # 只在缺平台时才装，避免每次都跑一遍
+          if [ ! -d "$ANDROID_HOME/platforms/android-35" ]; then
+            echo "installing platform 35"
+            "$SDKM" --install "platforms;android-35" "build-tools;35.0.0" || true
+          else
+            echo "platform 35 already present"
+          fi
+
+      - name: Show toolchain versions
+        run: |
+          ./gradlew --version
+          echo "---"
+          ls "$ANDROID_HOME/platforms" || true
 
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
@@ -79,14 +121,21 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # 失败时把日志带出来，方便直接定位
-      - name: Upload build logs on failure
+      # 失败时把完整日志和编译错误带出来
+      - name: Collect compile errors
+        if: failure()
+        run: |
+          set +e
+          mkdir -p /tmp/ci-out
+          ./gradlew :app:assembleDebug --no-daemon 2>&1 | tail -n 400 > /tmp/ci-out/compile-errors.txt
+          cp -r app/build/reports /tmp/ci-out/ 2>/dev/null
+          echo "collected"
+
+      - name: Upload failure logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: build-logs
-          path: |
-            app/build/reports/**
-            **/build/outputs/logs/**
+          path: /tmp/ci-out/**
           if-no-files-found: ignore
           retention-days: 7
