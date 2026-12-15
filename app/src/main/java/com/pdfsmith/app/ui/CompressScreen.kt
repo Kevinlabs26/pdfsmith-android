@@ -3,29 +3,45 @@ package com.pdfsmith.app.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +50,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,12 +61,23 @@ import androidx.compose.ui.unit.dp
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.getWorkInfoByIdFlow
 import androidx.work.workDataOf
 import com.pdfsmith.app.R
 import com.pdfsmith.app.engine.PdfCompressor
 import com.pdfsmith.app.engine.UriFiles
+import com.pdfsmith.app.ui.components.AppCard
+import com.pdfsmith.app.ui.components.DetailRow
+import com.pdfsmith.app.ui.components.IconBadge
+import com.pdfsmith.app.ui.components.NoticeCard
+import com.pdfsmith.app.ui.components.NoticeTone
+import com.pdfsmith.app.ui.components.SectionHeader
+import com.pdfsmith.app.ui.theme.Radii
+import com.pdfsmith.app.ui.theme.Space
+import com.pdfsmith.app.ui.theme.ToolAccent
 import com.pdfsmith.app.work.CompressWorker
 import com.pdfsmith.app.work.CompressWorker.Companion.KEY_ALREADY_OPTIMAL
+import com.pdfsmith.app.work.CompressWorker.Companion.KEY_MET_TARGET
 import com.pdfsmith.app.work.CompressWorker.Companion.KEY_NAME
 import com.pdfsmith.app.work.CompressWorker.Companion.KEY_OUT_BYTES
 import com.pdfsmith.app.work.CompressWorker.Companion.KEY_OUT_NAME
@@ -58,21 +87,19 @@ import com.pdfsmith.app.work.CompressWorker.Companion.KEY_PROGRESS
 import com.pdfsmith.app.work.CompressWorker.Companion.KEY_SRC
 import com.pdfsmith.app.work.CompressWorker.Companion.KEY_TARGET
 import com.pdfsmith.app.work.CompressWorker.Companion.KEY_TIER
-import com.pdfsmith.app.work.CompressWorker.Companion.KEY_MET_TARGET
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class SizePreset(val label: String?, val bytes: Long?)
+private data class Target(val label: String?, val bytes: Long?)
 
-/** 常用上传上限。None = 不限制，Custom = 自己填 */
 private val PRESETS = listOf(
-    SizePreset(null, null),
-    SizePreset("500 KB", 500_000L),
-    SizePreset("1 MB", 1_000_000L),
-    SizePreset("2 MB", 2_000_000L),
-    SizePreset("5 MB", 5_000_000L),
-    SizePreset("10 MB", 10_000_000L)
+    Target(null, null),
+    Target("500 KB", 500_000L),
+    Target("1 MB", 1_000_000L),
+    Target("2 MB", 2_000_000L),
+    Target("5 MB", 5_000_000L),
+    Target("10 MB", 10_000_000L)
 )
 
 private data class Outcome(
@@ -80,7 +107,6 @@ private data class Outcome(
     val name: String,
     val bytes: Long,
     val pages: Int,
-    /** null = 用户没设上限，不适用"达标"判定 */
     val metTarget: Boolean?,
     val alreadyOptimal: Boolean
 )
@@ -90,6 +116,7 @@ private data class Outcome(
 fun CompressScreen() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val nav = androidx.navigation.compose.rememberNavController()
 
     var uri by remember { mutableStateOf<Uri?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
@@ -97,7 +124,7 @@ fun CompressScreen() {
     var pages by rememberSaveable { mutableStateOf(0) }
 
     var tier by rememberSaveable { mutableStateOf(PdfCompressor.Tier.BALANCED.name) }
-    var targetIndex by rememberSaveable { mutableStateOf(0) }   // 0 = None
+    var targetIndex by rememberSaveable { mutableStateOf(0) }
     var customText by rememberSaveable { mutableStateOf("") }
 
     var estimating by remember { mutableStateOf(false) }
@@ -111,7 +138,6 @@ fun CompressScreen() {
     val selectedTier = PdfCompressor.Tier.valueOf(tier)
     val selectedPreset = PRESETS.getOrElse(targetIndex) { PRESETS.first() }
 
-    // 自定义体积解析
     val customBytes: Long? = remember(customText) {
         val v = customText.trim().toDoubleOrNull() ?: return@remember null
         (v * 1_000_000).toLong()
@@ -138,14 +164,7 @@ fun CompressScreen() {
     }
 
     LaunchedEffect(Unit) {
-        val shared = IncomingShare.take()
-        val first = shared.firstOrNull() ?: return@LaunchedEffect
-        runCatching {
-            ctx.contentResolver.takePersistableUriPermission(
-                first, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        }
-        adopt(first)
+        IncomingShare.take().firstOrNull()?.let { adopt(it) }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
@@ -159,7 +178,6 @@ fun CompressScreen() {
         }
     }
 
-    // 参数变化时自动重新估算 —— 这是"先估算再执行"的关键，用户不用手动点
     LaunchedEffect(uri, tier, targetBytes) {
         val u = uri ?: return@LaunchedEffect
         estimating = true
@@ -169,52 +187,54 @@ fun CompressScreen() {
         estimating = false
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.tool_compress)) }) }) { pad ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.tool_compress)) },
+                navigationIcon = {
+                    IconButton(onClick = { IncomingShare.goHome() }) {
+                        Icon(Icons.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
+            )
+        }
+    ) { pad ->
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(pad)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = Space.md),
+            verticalArrangement = Arrangement.spacedBy(Space.sm)
         ) {
-            // ---------- 文件 ----------
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    if (uri == null) {
-                        Text(stringResource(R.string.pick_pdf), style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
-                        Text(
-                            stringResource(R.string.file_meta, UriFiles.humanBytes(srcBytes), pages),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = { picker.launch(arrayOf("application/pdf")) },
-                        enabled = !running
-                    ) {
-                        Text(stringResource(if (uri == null) R.string.pick_pdf else R.string.pick_another))
-                    }
-                }
-            }
+            // ---------- 文件选择 ----------
+            FilePickCard(
+                uri = uri,
+                name = name,
+                meta = if (uri != null)
+                    stringResource(R.string.file_meta, UriFiles.humanBytes(srcBytes), pages)
+                else null,
+                enabled = !running
+            ) { picker.launch(arrayOf("application/pdf")) }
 
-            // ---------- 质量档位（主旋钮）----------
-            Text(stringResource(R.string.compress_quality), style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // ---------- 质量 ----------
+            SectionHeader(stringResource(R.string.compress_quality))
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                 listOf(
                     PdfCompressor.Tier.HIGH,
                     PdfCompressor.Tier.BALANCED,
                     PdfCompressor.Tier.SMALL
                 ).forEach { t ->
-                    FilterChip(
+                    SelectableChip(
+                        label = t.label,
                         selected = tier == t.name,
-                        onClick = { tier = t.name },
                         enabled = !running,
-                        label = { Text(t.label) }
-                    )
+                        modifier = Modifier.weight(1f)
+                    ) { tier = t.name }
                 }
             }
             Text(
@@ -227,18 +247,21 @@ fun CompressScreen() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // ---------- 体积上限（可选约束）----------
-            Text(stringResource(R.string.compress_max_size), style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // ---------- 体积上限 ----------
+            Spacer(Modifier.height(Space.xxs))
+            SectionHeader(stringResource(R.string.compress_max_size))
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xxs)) {
                 PRESETS.forEachIndexed { i, p ->
-                    FilterChip(
+                    SelectableChip(
+                        label = p.label ?: stringResource(R.string.compress_size_none),
                         selected = targetIndex == i,
-                        onClick = { targetIndex = i; customText = "" },
                         enabled = !running,
-                        label = { Text(p.label ?: stringResource(R.string.compress_size_none)) }
-                    )
+                        modifier = Modifier.weight(1f),
+                        compact = true
+                    ) { targetIndex = i; customText = "" }
                 }
             }
+
             OutlinedTextField(
                 value = customText,
                 onValueChange = { customText = it; if (it.isNotBlank()) targetIndex = -1 },
@@ -247,6 +270,7 @@ fun CompressScreen() {
                 isError = targetInvalid,
                 enabled = !running && uri != null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                shape = RoundedCornerShape(Radii.sm),
                 modifier = Modifier.fillMaxWidth()
             )
             if (targetInvalid) {
@@ -259,65 +283,44 @@ fun CompressScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
+            } else {
+                Text(
+                    stringResource(R.string.compress_lower_quality_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Text(
-                stringResource(R.string.compress_lower_quality_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                stringResource(R.string.compress_lossy_warning),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.tertiary
+
+            NoticeCard(
+                title = "Lossy",
+                body = stringResource(R.string.compress_lossy_warning),
+                tone = NoticeTone.Info
             )
 
             // ---------- 预估 ----------
             when {
-                estimating -> Text(
-                    stringResource(R.string.estimate_running),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                estimate != null -> {
-                    val e = estimate!!
-                    Card(
-                        Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
+                estimating -> {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = Space.xs),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                stringResource(R.string.estimate_label),
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                            Text(
-                                "${UriFiles.humanBytes(srcBytes)} → ~${UriFiles.humanBytes(e.estimatedBytes)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                stringResource(R.string.estimate_reduction, e.reductionPercent),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Text(
-                                stringResource(R.string.estimate_detail, e.sampledPages, e.totalPages),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (e.estimatedBytes >= srcBytes * 0.98) {
-                                Text(
-                                    stringResource(R.string.estimate_grow),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(Space.xs))
+                        Text(
+                            stringResource(R.string.estimate_running),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
+                estimate != null -> EstimateCard(estimate!!, srcBytes, targetBytes)
             }
 
-            // ---------- 执行 ----------
+            // ---------- 主按钮 ----------
+            Spacer(Modifier.height(Space.xxs))
             Button(
                 onClick = {
                     val u = uri ?: return@Button
@@ -332,7 +335,6 @@ fun CompressScreen() {
                                 KEY_SRC to u.toString(),
                                 KEY_NAME to name,
                                 KEY_TIER to tier,
-                                // null 无法放进 Data，用 -1 表示"不限制"
                                 KEY_TARGET to (targetBytes ?: -1L)
                             )
                         )
@@ -354,13 +356,13 @@ fun CompressScreen() {
                                         name = info.outputData.getString(KEY_OUT_NAME).orEmpty(),
                                         bytes = info.outputData.getLong(KEY_OUT_BYTES, 0L),
                                         pages = info.outputData.getInt(KEY_OUT_PAGES, 0),
-                                        // Data 没有 containsKey（javap 核对过 AAR），
-                                        // 用 hasKeyWithValueOfType 判断 key 是否存在。
-                                        metTarget = if (info.outputData
-                                                .hasKeyWithValueOfType(KEY_MET_TARGET, Boolean::class.java)
-                                        ) info.outputData.getBoolean(KEY_MET_TARGET, false)
-                                        else null,
-                                        alreadyOptimal = info.outputData.getBoolean(KEY_ALREADY_OPTIMAL, false)
+                                        metTarget = if (info.outputData.hasKeyWithValueOfType(
+                                                KEY_MET_TARGET, Boolean::class.java
+                                            )
+                                        ) info.outputData.getBoolean(KEY_MET_TARGET, false) else null,
+                                        alreadyOptimal = info.outputData.getBoolean(
+                                            KEY_ALREADY_OPTIMAL, false
+                                        )
                                     )
                                 }
                                 WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> {
@@ -374,25 +376,31 @@ fun CompressScreen() {
                     }
                 },
                 enabled = uri != null && !running && !targetInvalid && !estimating,
+                shape = RoundedCornerShape(Radii.sm),
+                contentPadding = PaddingValues(vertical = 14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(stringResource(if (running) R.string.compress_running else R.string.compress_action))
+                Text(
+                    stringResource(
+                        if (running) R.string.compress_running else R.string.compress_action
+                    ),
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
 
             if (running) {
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                // 进度带具体目标，不写"处理中"
-                val currentPage = (progress * pages).toInt().coerceIn(1, pages.coerceAtLeast(1))
-                Text(
-                    if (targetBytes != null && pages > 0)
-                        stringResource(R.string.progress_fitting, UriFiles.humanBytes(targetBytes))
-                    else
-                        stringResource(R.string.progress_page, currentPage, pages.coerceAtLeast(1)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(3.dp)),
                 )
                 Text(
-                    stringResource(R.string.progress_on_device),
+                    stringResource(
+                        R.string.progress_page,
+                        (progress * pages).toInt().coerceIn(1, pages.coerceAtLeast(1)),
+                        pages.coerceAtLeast(1)
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -400,67 +408,102 @@ fun CompressScreen() {
 
             // ---------- 结果 ----------
             outcome?.let { o ->
-                ResultPanel(
+                ResultBlock(
                     outcome = o,
                     targetBytes = targetBytes,
-                    srcBytes = srcBytes.toLong(),
-                    onTrySmaller = {
-                        tier = PdfCompressor.Tier.SMALL.name
-                        outcome = null
-                    },
-                    onRemovePages = { IncomingShare.requestOrganize(uri) }
+                    srcBytes = srcBytes,
+                    onTrySmaller = { tier = PdfCompressor.Tier.SMALL.name; outcome = null }
                 )
             }
 
             error?.let {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            stringResource(R.string.error_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Text(stringResource(R.string.error_body), style = MaterialTheme.typography.bodySmall)
-                        Text(it, style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+                NoticeCard(
+                    title = stringResource(R.string.error_title),
+                    body = it,
+                    tone = NoticeTone.Danger
+                )
             }
+
+            Spacer(Modifier.height(Space.xl))
         }
     }
 }
 
 @Composable
-private fun ResultPanel(
+private fun EstimateCard(
+    e: PdfCompressor.Estimate,
+    srcBytes: Long,
+    targetBytes: Long?
+) {
+    AppCard(containerColor = MaterialTheme.colorScheme.primaryContainer, border = false) {
+        Text(
+            stringResource(R.string.estimate_label).uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "${UriFiles.humanBytes(srcBytes)} → ~${UriFiles.humanBytes(e.estimatedBytes)}",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            stringResource(R.string.estimate_reduction, e.reductionPercent) +
+                "  ·  " + stringResource(R.string.estimate_detail, e.sampledPages, e.totalPages),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+        )
+        if (targetBytes != null) {
+            Spacer(Modifier.height(6.dp))
+            val willFit = e.estimatedBytes <= targetBytes
+            Text(
+                if (willFit) "Will fit under ${UriFiles.humanBytes(targetBytes)}"
+                else "May exceed ${UriFiles.humanBytes(targetBytes)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (willFit) ToolAccent.Teal else MaterialTheme.colorScheme.error
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResultBlock(
     outcome: Outcome,
     targetBytes: Long?,
     srcBytes: Long,
-    onTrySmaller: () -> Unit,
-    onRemovePages: () -> Unit
+    onTrySmaller: () -> Unit
 ) {
     val ctx = LocalContext.current
+    AppCard(border = false, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(Icons.Rounded.Check, ToolAccent.Teal, size = 34)
+            Spacer(Modifier.width(Space.xs))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.result_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    stringResource(
+                        R.string.result_size_change,
+                        UriFiles.humanBytes(srcBytes),
+                        UriFiles.humanBytes(outcome.bytes)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.result_title), style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(
-                    R.string.result_size_change,
-                    UriFiles.humanBytes(srcBytes),
-                    UriFiles.humanBytes(outcome.bytes)
-                ),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                stringResource(R.string.result_detail, outcome.name, outcome.pages),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
+        Spacer(Modifier.height(Space.sm))
+        DetailRow(stringResource(R.string.result_detail, "", outcome.pages).trim(' ', '·'), outcome.name)
+        DetailRow("Pages", "${outcome.pages}")
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
+        Spacer(Modifier.height(Space.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Button(
+                onClick = {
                     runCatching {
                         ctx.startActivity(
                             com.pdfsmith.app.engine.OutputStore.shareIntent(
@@ -468,76 +511,144 @@ private fun ResultPanel(
                             )
                         )
                     }
-                }) { Text(stringResource(R.string.action_share)) }
-                OutlinedButton(onClick = {
+                },
+                shape = RoundedCornerShape(Radii.sm),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Rounded.Share, null, Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.action_share))
+            }
+            Button(
+                onClick = {
                     runCatching {
                         ctx.startActivity(
                             com.pdfsmith.app.engine.OutputStore.openIntent(Uri.parse(outcome.uri))
                         )
                     }
-                }) { Text(stringResource(R.string.action_open)) }
-            }
-
-            Text(
-                stringResource(
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q)
-                        R.string.result_saved_to else R.string.result_saved_to_legacy
+                },
+                shape = RoundedCornerShape(Radii.sm),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface
                 ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            // 未达标：给两条可执行路径，不写"失败"
-            // 只在明确设了上限且未达标时提示
-            if (outcome.metTarget == false && targetBytes != null) {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            stringResource(R.string.result_over_limit, UriFiles.humanBytes(targetBytes)),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            stringResource(R.string.result_over_limit_hint),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onTrySmaller) {
-                                Text(stringResource(R.string.result_try_smaller),
-                                    style = MaterialTheme.typography.labelMedium)
-                            }
-                            OutlinedButton(onClick = onRemovePages) {
-                                Text(stringResource(R.string.result_remove_pages),
-                                    style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 纯文字 PDF 压不动：解释原因，别让用户以为坏了
-            if (outcome.alreadyOptimal) {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            stringResource(R.string.result_already_optimal),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            stringResource(R.string.result_already_optimal_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Rounded.OpenInNew, null, Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.action_open))
             }
         }
+
+        if (outcome.metTarget == false && targetBytes != null) {
+            Spacer(Modifier.height(Space.sm))
+            NoticeCard(
+                title = stringResource(R.string.result_over_limit, UriFiles.humanBytes(targetBytes)),
+                body = stringResource(R.string.result_over_limit_hint),
+                tone = NoticeTone.Warning
+            )
+            Spacer(Modifier.height(Space.xs))
+            Button(
+                onClick = onTrySmaller,
+                shape = RoundedCornerShape(Radii.sm),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.primary
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.result_try_smaller))
+            }
+        }
+
+        if (outcome.alreadyOptimal) {
+            Spacer(Modifier.height(Space.sm))
+            NoticeCard(
+                title = stringResource(R.string.result_already_optimal),
+                body = stringResource(R.string.result_already_optimal_hint),
+                tone = NoticeTone.Info
+            )
+        }
+    }
+}
+
+/** 文件选择卡片，全应用复用 */
+@Composable
+fun FilePickCard(
+    uri: Uri?,
+    name: String,
+    meta: String?,
+    enabled: Boolean,
+    onPick: () -> Unit
+) {
+    AppCard(
+        modifier = Modifier.clickable(enabled = enabled, onClick = onPick),
+        contentPadding = PaddingValues(Space.sm)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(
+                Icons.Rounded.Description,
+                if (uri == null) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.primary,
+                size = 40
+            )
+            Spacer(Modifier.width(Space.sm))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (uri == null) stringResource(R.string.pick_pdf) else name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2
+                )
+                if (meta != null) {
+                    Text(
+                        meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                stringResource(if (uri == null) R.string.pick_pdf else R.string.pick_another)
+                    .let { if (uri == null) "Choose" else "Change" },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+/** 可选中的胶囊按钮，比 FilterChip 更紧凑统一 */
+@Composable
+fun SelectableChip(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(Radii.sm))
+            .background(if (selected) scheme.primary else scheme.surface)
+            .border(
+                width = 1.dp,
+                color = if (selected) scheme.primary else scheme.outlineVariant,
+                shape = RoundedCornerShape(Radii.sm)
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = if (compact) 9.dp else 11.dp, horizontal = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            style = if (compact) MaterialTheme.typography.labelMedium
+            else MaterialTheme.typography.labelLarge,
+            color = if (selected) scheme.onPrimary else scheme.onSurface,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1
+        )
     }
 }

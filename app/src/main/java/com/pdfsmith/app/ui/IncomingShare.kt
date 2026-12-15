@@ -15,6 +15,22 @@ import kotlinx.coroutines.flow.StateFlow
  */
 object IncomingShare {
 
+    /**
+     * 让工具页的返回按钮能回到首页。
+     * 各工具页原本各自 rememberNavController，拿不到全局导航，
+     * 用一个单例回调桥接。
+     */
+    @Volatile
+    private var homeAction: (() -> Unit)? = null
+
+    fun registerHome(action: () -> Unit) {
+        homeAction = action
+    }
+
+    fun goHome() {
+        homeAction?.invoke()
+    }
+
     private val _uris = MutableStateFlow<List<Uri>>(emptyList())
     val uris: StateFlow<List<Uri>> = _uris
 
