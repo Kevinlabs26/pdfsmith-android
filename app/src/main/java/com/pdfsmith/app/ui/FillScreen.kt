@@ -681,12 +681,17 @@ private fun PlacementSurface(
         bmp = PdfThumbs.render(ctx, uri, pageIndex, 900)
     }
 
-    Box(
+    // 用 BoxWithConstraints 拿真实尺寸。
+    // 不能在 .size(...) 的参数里用 `size` —— 那个 `size` 只在
+    // LayoutScope/OffsetScope 里存在（IntSize），普通 lambda 里根本没有。
+    androidx.compose.foundation.layout.BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .aspectRatio(0.72f)
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
     ) {
+        val boxW = maxWidth
+        val boxH = maxHeight
         bmp?.let {
             Image(
                 it.asImageBitmap(),
@@ -697,26 +702,16 @@ private fun PlacementSurface(
         }
 
         // 已放置的标记：用半透明框标出位置，方便用户确认
-        with(androidx.compose.ui.platform.LocalDensity.current) {
-            placements.forEach { p ->
-                Box(
-                    Modifier
-                        .offset {
-                            IntOffset(
-                                (p.x * size.width).roundToInt(),
-                                (p.y * size.height).roundToInt()
-                            )
-                        }
-                        .size(
-                            (p.widthRatio * size.width).toDp(),
-                            (p.widthRatio * size.width * 0.4f).toDp()
-                        )
-                        .background(
-                            Color(0x332F6BFF),
-                            RoundedCornerShape(3.dp)
-                        )
-                )
-            }
+        placements.forEach { p ->
+            Box(
+                Modifier
+                    .offset(x = boxW * p.x, y = boxH * p.y)
+                    .size(
+                        width = boxW * p.widthRatio,
+                        height = boxW * p.widthRatio * 0.4f
+                    )
+                    .background(Color(0x332F6BFF), RoundedCornerShape(3.dp))
+            )
         }
 
         // 点击层放最上面，避免被标记挡住点击

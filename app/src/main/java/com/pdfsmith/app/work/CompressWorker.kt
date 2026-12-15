@@ -114,21 +114,27 @@ class CompressWorker(
 
             // PdfCompressor 的回调是同步的，setProgress 是 suspend，
             // 用 CONFLATED channel 把进度转交给协程。
-            val progressCh = Channel<Float>(Channel.CONFLATED)
-            val pump = launch {
-                for (p in progressCh) setProgress(workDataOf(KEY_PROGRESS to p))
+            // 注意：必须用 coroutineScope { } 给 launch 提供作用域，
+            // doWork() 本身不是 CoroutineScope，直接 launch 会报
+            // "Suspension functions can only be called within coroutine body"。
+            val result = kotlinx.coroutines.coroutineScope {
+                val progressCh = Channel<Float>(Channel.CONFLATED)
+                val pump = launch {
+                    for (p in progressCh) setProgress(workDataOf(KEY_PROGRESS to p))
+                }
+
+                val r = PdfCompressor.compress(
+                    context = ctx,
+                    src = src,
+                    tier = PdfCompressor.Tier.valueOf(tierName),
+                    targetBytes = targetBytes,
+                    outFile = tmp
+                ) { p -> progressCh.trySend(p) }
+
+                progressCh.close()
+                pump.join()
+                r
             }
-
-            val result = PdfCompressor.compress(
-                context = ctx,
-                src = src,
-                tier = PdfCompressor.Tier.valueOf(tierName),
-                targetBytes = targetBytes,
-                outFile = tmp
-            ) { p -> progressCh.trySend(p) }
-
-            progressCh.close()
-            pump.join()
 
             val name = OutputStore.uniqueName(displayNameHint, "compressed")
             val saved = OutputStore.save(ctx, result.file, name)
@@ -163,8 +169,16 @@ class CompressWorker(
                 KEY_OUT_NAME to name,
                 KEY_ALREADY_OPTIMAL to result.alreadyOptimal
             )
-            result.metTarget?.let { out.putBoolean(KEY_MET_TARGET, it) }
-            WorkerResult.success(out)
+            // workDataOf() 返回的是不可变的 Data，没有 putBoolean。
+            // 用 Data.Builder 才能追加。
+            val builder = androidx.work.Data.Builder()
+                .putString(KEY_OUT_URI, saved.uri.toString())
+                .putLong(KEY_OUT_BYTES, result.bytes)
+                .putInt(KEY_OUT_PAGES, result.pageCount)
+                .putString(KEY_OUT_NAME, name)
+                .putBoolean(KEY_ALREADY_OPTIMAL, result.alreadyOptimal)
+            result.metTarget?.let { builder.putBoolean(KEY_MET_TARGET, it) }
+            WorkerResult.success(builder.build())
         } catch (t: Throwable) {
             runCatching {
                 app.db.tasks().upsert(
