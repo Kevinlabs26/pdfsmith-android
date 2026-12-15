@@ -99,15 +99,19 @@ object SignEngine {
                 else runCatching { field.unCheck() }
             }
 
+            // PDComboBox / PDListBox 都继承 PDChoice。
+            // getOptions() 返回 List<String>（不是带 displayValue 的对象），
+            // setValue 有 String 和 List<String> 两个重载。
             is com.tom_roush.pdfbox.pdmodel.interactive.form.PDComboBox ->
-                field.value = fv.value
+                runCatching { field.setValue(fv.value) }
 
             is com.tom_roush.pdfbox.pdmodel.interactive.form.PDListBox -> {
-                val opts = field.options
-                val match = opts.firstOrNull {
-                    it.displayValue == fv.value || it.exportValue == fv.value
-                }
-                if (match != null) runCatching { field.setValue(match.exportValue) }
+                // 显示值和导出值可能不同，优先按导出值匹配，找不到就用原字符串
+                val display: List<String> = field.optionsDisplayValues ?: emptyList<String>()
+                val export: List<String> = field.optionsExportValues ?: emptyList<String>()
+                val idx = display.indexOf(fv.value)
+                val target = if (idx >= 0 && idx < export.size) export[idx] else fv.value
+                runCatching { field.setValue(target) }
             }
 
             is com.tom_roush.pdfbox.pdmodel.interactive.form.PDRadioButton -> {
@@ -166,33 +170,38 @@ object SignEngine {
         return try {
             PDDocument.load(tmp).use { doc ->
                 val form = doc.documentCatalog.acroForm ?: return emptyList()
-                val out = mutableListOf<Field>()
-                val it = form.fieldTree
-                while (it.hasNext()) {
-                    val node = it.next()
-                    out += when (node) {
+                // PDFieldTree 实现 Iterable<PDField>，不是 Iterator
+                form.fieldTree.map { node ->
+                    when (node) {
                         is com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField ->
-                            Field(node.fullyQualifiedName, "TEXT", node.value ?: "")
+                            Field(node.fullyQualifiedName, "TEXT", node.valueAsString ?: "")
 
                         is com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox ->
-                            Field(node.fullyQualifiedName, "CHECKBOX", node.value ?: "")
+                            Field(
+                                node.fullyQualifiedName, "CHECKBOX",
+                                if (node.isChecked) (node.valueAsString ?: "") else ""
+                            )
 
                         is com.tom_roush.pdfbox.pdmodel.interactive.form.PDRadioButton ->
                             Field(node.fullyQualifiedName, "RADIO", node.value ?: "")
 
                         is com.tom_roush.pdfbox.pdmodel.interactive.form.PDComboBox ->
-                            Field(node.fullyQualifiedName, "COMBO", node.value ?: "", node.options)
+                            Field(
+                                node.fullyQualifiedName, "COMBO",
+                                node.valueAsString ?: "",
+                                node.options ?: emptyList<String>()
+                            )
 
                         is com.tom_roush.pdfbox.pdmodel.interactive.form.PDListBox ->
                             Field(
-                                node.fullyQualifiedName, "LIST", node.value ?: "",
-                                node.options.map { it.displayValue }
+                                node.fullyQualifiedName, "LIST",
+                                node.valueAsString ?: "",
+                                node.optionsDisplayValues ?: emptyList<String>()
                             )
 
                         else -> Field(node.fullyQualifiedName, "OTHER", "")
                     }
                 }
-                out
             }
         } finally {
             tmp.delete()

@@ -221,7 +221,10 @@ object OcrEngine {
         ).use { cs ->
             cs.beginText()
             cs.setFont(PDType1Font.HELVETICA, 8f)
-            cs.setRenderingMode(PDPageContentStream.RenderingMode.NEITHER)
+            // RenderingMode 在 graphics.state 包里，不是 PDPageContentStream 的嵌套类
+            cs.setRenderingMode(
+                com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode.NEITHER
+            )
 
             for (line in lines) {
                 val text = line.text

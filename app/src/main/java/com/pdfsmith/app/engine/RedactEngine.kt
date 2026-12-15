@@ -63,7 +63,7 @@ object RedactEngine {
      * @param regions 所有页的所有区域；内部按页归组
      * @param flattenAll true = 所有页栅格化（更安全，但文件更大）；false = 只栅格化被涂的页
      */
-    fun redact(
+    suspend fun redact(
         context: Context,
         src: Uri,
         regions: List<RedactRegion>,
@@ -121,7 +121,7 @@ object RedactEngine {
      * 场景：一份合同里 "甲方身份证号 110101199001011234" 出现 5 次，
      * 手工框 5 次容易漏。搜一次全涂掉。
      */
-    fun redactByText(
+    suspend fun redactByText(
         context: Context,
         src: Uri,
         query: String,
@@ -255,21 +255,26 @@ object RedactEngine {
                 page.render(this, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             }
 
-            // 在位图上刷黑
-            val canvas = android.graphics.Canvas(this.bitmap!!)
-            val paint = Paint().apply {
-                color = Color.BLACK
-                style = Paint.Style.FILL
-                isAntiAlias = false
-            }
-            regions.forEach { r ->
-                canvas.drawRect(
-                    r.left * px,
-                    r.top * py,
-                    r.right * px,
-                    r.bottom * py,
-                    paint
-                )
+            // 在位图上刷黑。
+            // 注意：不能用 this.bitmap —— use{} 的 lambda 接收者是 page，
+            // this 指向错误的对象。必须用捕获的局部变量 bitmap。
+            val target = bitmap
+            if (target != null) {
+                val canvas = android.graphics.Canvas(target)
+                val paint = Paint().apply {
+                    color = Color.BLACK
+                    style = Paint.Style.FILL
+                    isAntiAlias = false
+                }
+                regions.forEach { r ->
+                    canvas.drawRect(
+                        r.left * px,
+                        r.top * py,
+                        r.right * px,
+                        r.bottom * py,
+                        paint
+                    )
+                }
             }
         }
 

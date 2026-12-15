@@ -153,8 +153,9 @@ class CompressWorker(
                 )
             )
 
-            // metTarget 是 Boolean?；Data only 支持基本类型，
-            // 所以"没有上限"时干脆不放这个 key，UI 靠 containsKey 判断。
+            // metTarget 是 Boolean?；Data 只支持基本类型。
+            // 没有上限时不放这个 key，UI 用 hasKeyWithValueOfType 判断是否存在
+            // （Data 没有 containsKey —— 这个用 javap 核对过真实 AAR）。
             val out = workDataOf(
                 KEY_OUT_URI to saved.uri.toString(),
                 KEY_OUT_BYTES to result.bytes,

@@ -55,20 +55,16 @@ object SecurityEngine {
         val tmp = UriFiles.copyToCache(context, src, "enc")
         try {
             PDDocument.load(tmp).use { doc ->
+                // PDFBox-Android 2.0.x 的 AccessPermission 用 setCanXxx(boolean)，
+                // 没有 disallowXxx() 这类方法（那是别的库的 API 风格）。
                 val ap = AccessPermission().apply {
-                    // PDFBox 的权限位是反的：能改 = canModify() 返回 true
-                    if (!permissions.allowPrint) {
-                        disallowPrinting()
-                    }
-                    if (!permissions.allowCopy) {
-                        disallowExtractingContent()
-                    }
-                    if (!permissions.allowModify) {
-                        disallowModifying()
-                    }
-                    if (!permissions.allowAnnotate) {
-                        disallowModifyingAnnotations()
-                    }
+                    setCanPrint(permissions.allowPrint)
+                    setCanExtractContent(permissions.allowCopy)
+                    setCanModify(permissions.allowModify)
+                    setCanModifyAnnotations(permissions.allowAnnotate)
+                    setCanFillInForm(permissions.allowAnnotate)
+                    // 允许打印时必须同时允许降级打印，否则部分阅读器直接禁用打印
+                    setCanPrintDegraded(permissions.allowPrint)
                 }
 
                 // 注意：permissions 是 val，只能在构造时传一次；

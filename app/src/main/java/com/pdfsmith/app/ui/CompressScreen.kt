@@ -354,8 +354,11 @@ fun CompressScreen() {
                                         name = info.outputData.getString(KEY_OUT_NAME).orEmpty(),
                                         bytes = info.outputData.getLong(KEY_OUT_BYTES, 0L),
                                         pages = info.outputData.getInt(KEY_OUT_PAGES, 0),
-                                        metTarget = if (info.outputData.containsKey(KEY_MET_TARGET))
-                                            info.outputData.getBoolean(KEY_MET_TARGET, false)
+                                        // Data 没有 containsKey（javap 核对过 AAR），
+                                        // 用 hasKeyWithValueOfType 判断 key 是否存在。
+                                        metTarget = if (info.outputData
+                                                .hasKeyWithValueOfType(KEY_MET_TARGET, Boolean::class.java)
+                                        ) info.outputData.getBoolean(KEY_MET_TARGET, false)
                                         else null,
                                         alreadyOptimal = info.outputData.getBoolean(KEY_ALREADY_OPTIMAL, false)
                                     )

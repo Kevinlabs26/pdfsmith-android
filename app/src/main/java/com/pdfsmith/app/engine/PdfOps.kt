@@ -104,19 +104,29 @@ object PdfOps {
                 val form = doc.documentCatalog.acroForm
                 if (form == null) emptyList()
                 else {
-                    val out = mutableListOf<FormField>()
-                    val it = form.fieldTree
-                    while (it.hasNext()) {
-                        val node: PDField = it.next()
-                        out += when (node) {
-                            is PDTextField -> FormField(node.fullyQualifiedName, "TEXT", node.value ?: "")
-                            is PDCheckBox -> FormField(node.fullyQualifiedName, "CHECKBOX", node.value ?: "")
-                            is PDRadioButton -> FormField(node.fullyQualifiedName, "RADIO", node.value ?: "")
-                            is PDComboBox -> FormField(node.fullyQualifiedName, "COMBO", node.value ?: "", node.options)
+                    // PDFieldTree 是 Iterable<PDField>，直接 for-in；
+                    // 它不是 Iterator，所以 hasNext()/next() 不存在。
+                    form.fieldTree.map { node: PDField ->
+                        when (node) {
+                            is PDTextField -> FormField(
+                                node.fullyQualifiedName, "TEXT",
+                                node.valueAsString ?: ""
+                            )
+                            is PDCheckBox -> FormField(
+                                node.fullyQualifiedName, "CHECKBOX",
+                                if (node.isChecked) node.valueAsString ?: "" else ""
+                            )
+                            is PDRadioButton -> FormField(
+                                node.fullyQualifiedName, "RADIO",
+                                node.valueAsString ?: ""
+                            )
+                            is PDComboBox -> FormField(
+                                node.fullyQualifiedName, "COMBO",
+                                node.valueAsString ?: "", node.options
+                            )
                             else -> FormField(node.fullyQualifiedName, "OTHER", "")
                         }
                     }
-                    out
                 }
             }
         } finally {
@@ -134,8 +144,14 @@ object PdfOps {
                     val field = form.getField(name) ?: return@forEach
                     when (field) {
                         is PDTextField -> field.value = value
-                        is PDCheckBox -> if (value == "on" || value == "true") field.check() else field.unCheck()
-                        is PDComboBox -> field.value = value
+                        is PDCheckBox -> if (value == "on" || value == "true") {
+                            runCatching { field.check() }
+                        } else {
+                            runCatching { field.unCheck() }
+                        }
+                        // PDComboBox 继承 PDChoice，setValue 只有 String 和 List<String> 两个重载，
+                        // Kotlin 里 field.value = x 会被解析成 getter，所以必须显式调 setValue。
+                        is PDComboBox -> runCatching { field.setValue(value) }
                         else -> Unit
                     }
                 }
