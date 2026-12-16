@@ -60,6 +60,7 @@ import com.pdfsmith.app.ui.components.EmptyState
 import com.pdfsmith.app.ui.components.IconBadge
 import com.pdfsmith.app.ui.components.NoticeCard
 import com.pdfsmith.app.ui.components.NoticeTone
+import com.pdfsmith.app.ui.components.ResultCard
 import com.pdfsmith.app.ui.components.SectionHeader
 import com.pdfsmith.app.ui.components.ToolTopBar
 import com.pdfsmith.app.ui.theme.Radii
