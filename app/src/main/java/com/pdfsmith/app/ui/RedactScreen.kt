@@ -474,6 +474,12 @@ private fun RedactCanvas(
     var bmp by remember(uri, pageIndex) { mutableStateOf<Bitmap?>(null) }
     var dragStart by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     var dragEnd by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    // 归一化后的拖动框（0..1），供预览绘制使用。
+    // 不能在 BoxWithConstraints 里用 size.width —— 那个 size 只在
+    // PointerInputScope 里存在，这里换成预先算好的归一化值。
+    var dragNorm by remember {
+        mutableStateOf<Quad?>(null)
+    }
 
     LaunchedEffect(uri, pageIndex) {
         bmp = PdfThumbs.render(ctx, uri, pageIndex, 1000)
@@ -497,6 +503,16 @@ private fun RedactCanvas(
                     onDrag = { change, _ ->
                         change.consume()
                         dragEnd = change.position
+                        val s = dragStart
+                        if (s != null && size.width > 0 && size.height > 0) {
+                            val p = change.position
+                            dragNorm = Quad(
+                                min(s.x, p.x) / size.width,
+                                min(s.y, p.y) / size.height,
+                                max(s.x, p.x) / size.width,
+                                max(s.y, p.y) / size.height
+                            )
+                        }
                     },
                     onDragEnd = {
                         val s = dragStart
@@ -511,8 +527,13 @@ private fun RedactCanvas(
                         }
                         dragStart = null
                         dragEnd = null
+                        dragNorm = null
                     },
-                    onDragCancel = { dragStart = null; dragEnd = null }
+                    onDragCancel = {
+                        dragStart = null
+                        dragEnd = null
+                        dragNorm = null
+                    }
                 )
             }
     ) {
@@ -541,22 +562,28 @@ private fun RedactCanvas(
             )
         }
 
-        // 正在拖的框
-        val s = dragStart
-        val e = dragEnd
-        if (s != null && e != null) {
+        // 正在拖的框：直接用归一化值换算，不依赖 size 作用域
+        dragNorm?.let { n ->
             Box(
                 Modifier
                     .offset(
-                        x = boxW * (min(s.x, e.x) / size.width),
-                        y = boxH * (min(s.y, e.y) / size.height)
+                        x = boxW * n.left,
+                        y = boxH * n.top
                     )
                     .size(
-                        width = boxW * (abs(e.x - s.x) / size.width),
-                        height = boxH * (abs(e.y - s.y) / size.height)
+                        width = boxW * (n.right - n.left),
+                        height = boxH * (n.bottom - n.top)
                     )
                     .background(Color(0xBB000000))
             )
         }
     }
 }
+
+/** 归一化的矩形，仅用于拖动预览 */
+private data class Quad(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float
+)
