@@ -68,6 +68,7 @@ import com.pdfsmith.app.engine.UriFiles
 import com.pdfsmith.app.ui.components.AppCard
 import com.pdfsmith.app.ui.components.DetailRow
 import com.pdfsmith.app.ui.components.IconBadge
+import com.pdfsmith.app.ui.components.FilePickCard
 import com.pdfsmith.app.ui.components.NoticeCard
 import com.pdfsmith.app.ui.components.NoticeTone
 import com.pdfsmith.app.ui.components.SectionHeader
@@ -216,7 +217,9 @@ fun CompressScreen() {
                 meta = if (uri != null)
                     stringResource(R.string.file_meta, UriFiles.humanBytes(srcBytes), pages)
                 else null,
-                enabled = !running
+                enabled = !running,
+                pickLabel = stringResource(R.string.pick_pdf),
+                changeLabel = stringResource(R.string.pick_another)
             ) { picker.launch(arrayOf("application/pdf")) }
 
             // ---------- 质量 ----------
@@ -570,51 +573,6 @@ private fun ResultBlock(
     }
 }
 
-/** 文件选择卡片，全应用复用 */
-@Composable
-fun FilePickCard(
-    uri: Uri?,
-    name: String,
-    meta: String?,
-    enabled: Boolean,
-    onPick: () -> Unit
-) {
-    AppCard(
-        modifier = Modifier.clickable(enabled = enabled, onClick = onPick),
-        contentPadding = PaddingValues(Space.sm)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(
-                Icons.Rounded.Description,
-                if (uri == null) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.primary,
-                size = 40
-            )
-            Spacer(Modifier.width(Space.sm))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (uri == null) stringResource(R.string.pick_pdf) else name,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2
-                )
-                if (meta != null) {
-                    Text(
-                        meta,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Text(
-                stringResource(if (uri == null) R.string.pick_pdf else R.string.pick_another)
-                    .let { if (uri == null) "Choose" else "Change" },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-}
 
 /** 可选中的胶囊按钮，比 FilterChip 更紧凑统一 */
 @Composable
@@ -650,3 +608,6 @@ fun SelectableChip(
         )
     }
 }
+
+
+

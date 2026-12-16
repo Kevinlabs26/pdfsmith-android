@@ -3,20 +3,28 @@ package com.pdfsmith.app.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ViewDay
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,12 +32,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pdfsmith.app.PdfSmithApp
 import com.pdfsmith.app.R
-import com.pdfsmith.app.ui.components.ToolTopBar
+import com.pdfsmith.app.ui.components.FilePickCard
 import com.pdfsmith.app.data.TaskEntity
 import com.pdfsmith.app.data.TaskStatus
 import com.pdfsmith.app.data.TaskType
@@ -38,13 +48,19 @@ import com.pdfsmith.app.engine.PageRange
 import com.pdfsmith.app.engine.PdfCompressor
 import com.pdfsmith.app.engine.PdfOps
 import com.pdfsmith.app.engine.UriFiles
+import com.pdfsmith.app.ui.components.NoticeCard
+import com.pdfsmith.app.ui.components.NoticeTone
+import com.pdfsmith.app.ui.components.ResultCard
+import com.pdfsmith.app.ui.components.SectionHeader
+import com.pdfsmith.app.ui.components.ToolTopBar
+import com.pdfsmith.app.ui.theme.Radii
+import com.pdfsmith.app.ui.theme.Space
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.UUID
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SplitScreen() {
     val ctx = LocalContext.current
@@ -60,7 +76,9 @@ fun SplitScreen() {
     var outName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { picked ->
         if (picked != null) {
             uri = picked
             name = UriFiles.displayName(ctx, picked)
@@ -75,55 +93,92 @@ fun SplitScreen() {
 
     val parsed = remember(expr, total) { PageRange.parse(expr, total) }
 
-    Scaffold(topBar = { ToolTopBar(stringResource(R.string.tool_split)) }) { pad ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { ToolTopBar(stringResource(R.string.tool_split)) }
+    ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Space.md),
+            verticalArrangement = Arrangement.spacedBy(Space.sm)
         ) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (uri == null) {
-                        Text(stringResource(R.string.pick_pdf))
-                    } else {
-                        Text(name, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            stringResource(
-                                R.string.file_meta,
-                                UriFiles.humanBytes(UriFiles.sizeOf(ctx, uri!!)),
-                                total
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = { picker.launch(arrayOf("application/pdf")) },
-                        enabled = !running
-                    ) {
-                        Text(
-                            stringResource(
-                                if (uri == null) R.string.pick_pdf else R.string.pick_another
-                            )
-                        )
-                    }
-                }
-            }
+            FilePickCard(
+                uri = uri,
+                name = name,
+                meta = if (uri != null)
+                    stringResource(
+                        R.string.file_meta,
+                        UriFiles.humanBytes(UriFiles.sizeOf(ctx, uri!!)),
+                        total
+                    ) else null,
+                enabled = !running,
+                pickLabel = stringResource(R.string.pick_pdf),
+                changeLabel = stringResource(R.string.pick_another)
+            ) { picker.launch(arrayOf("application/pdf")) }
 
+            SectionHeader(
+                "Range",
+                subtitle = "Use 1-3,7,9- . A trailing dash means through the last page."
+            )
             OutlinedTextField(
                 value = expr,
                 onValueChange = { expr = it },
                 label = { Text(stringResource(R.string.split_pages_label)) },
                 singleLine = true,
                 enabled = uri != null && !running,
+                shape = RoundedCornerShape(Radii.sm),
                 modifier = Modifier.fillMaxWidth()
             )
-            Text(
-                if (parsed.isEmpty()) stringResource(R.string.split_nothing_selected)
-                else stringResource(R.string.split_selected_count, parsed.size),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
 
+            // 选中结果预览：把页码范围展开成可视的页码
+            if (parsed.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        stringResource(R.string.split_selected_count, parsed.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Radii.sm))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(Space.xs)
+                ) {
+                    Text(
+                        PageRange.compress(expr, total),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else if (uri != null) {
+                Text(
+                    stringResource(R.string.split_nothing_selected),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            // 快捷选择
+            if (total > 1) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    QuickRange("First 3") { expr = "1-${total.coerceAtMost(3)}" }
+                    QuickRange("Last 3") { expr = "${(total - 2).coerceAtLeast(1)}-$total" }
+                    QuickRange("Odd") {
+                        expr = (1..total step 2).joinToString(",")
+                    }
+                    QuickRange("Even") {
+                        expr = (2..total step 2).joinToString(",")
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(Space.xxs))
             Button(
                 onClick = {
                     val u = uri ?: return@Button
@@ -165,17 +220,40 @@ fun SplitScreen() {
                     }
                 },
                 enabled = uri != null && parsed.isNotEmpty() && !running,
+                shape = RoundedCornerShape(Radii.sm),
+                contentPadding = PaddingValues(vertical = 14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     stringResource(
                         if (running) R.string.split_running else R.string.split_action
-                    )
+                    ),
+                    style = MaterialTheme.typography.titleMedium
                 )
             }
 
             ResultCard(savedUri, outName, error)
+            Spacer(Modifier.height(Space.xl))
         }
     }
 }
+
+@Composable
+private fun QuickRange(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(Radii.xs))
+            .background(MaterialTheme.colorScheme.surface)
+            .then(Modifier.padding(0.dp))
+    ) {
+        androidx.compose.material3.OutlinedButton(
+            onClick = onClick,
+            shape = RoundedCornerShape(Radii.xs),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Text(label, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
 

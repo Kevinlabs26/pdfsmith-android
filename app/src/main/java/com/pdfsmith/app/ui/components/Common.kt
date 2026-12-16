@@ -2,6 +2,9 @@ package com.pdfsmith.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import android.net.Uri
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -246,5 +249,56 @@ fun DetailRow(
             color = if (emphasize) MaterialTheme.colorScheme.onSurface
             else MaterialTheme.colorScheme.onSurface
         )
+    }
+}
+
+
+/**
+ * 文件选择卡片。全应用复用，避免每个页面各画一遍。
+ * 已选文件时显示文件名 + 大小信息，右侧提示「Change」。
+ */
+@Composable
+fun FilePickCard(
+    uri: Uri?,
+    name: String,
+    meta: String?,
+    enabled: Boolean,
+    pickLabel: String,
+    changeLabel: String,
+    onPick: () -> Unit
+) {
+    AppCard(
+        modifier = Modifier.clickable(enabled = enabled, onClick = onPick),
+        contentPadding = PaddingValues(Space.sm)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(
+                Icons.Rounded.Description,
+                if (uri == null) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.primary,
+                size = 40
+            )
+            Spacer(Modifier.width(Space.sm))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (uri == null) pickLabel else name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2
+                )
+                if (meta != null) {
+                    Text(
+                        meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                if (uri == null) pickLabel else changeLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
     }
 }

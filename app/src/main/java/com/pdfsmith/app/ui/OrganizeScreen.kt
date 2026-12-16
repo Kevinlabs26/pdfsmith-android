@@ -9,24 +9,31 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.RotateRight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -44,7 +52,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pdfsmith.app.PdfSmithApp
 import com.pdfsmith.app.R
-import com.pdfsmith.app.ui.components.ToolTopBar
 import com.pdfsmith.app.data.TaskEntity
 import com.pdfsmith.app.data.TaskStatus
 import com.pdfsmith.app.data.TaskType
@@ -52,13 +59,19 @@ import com.pdfsmith.app.engine.OutputStore
 import com.pdfsmith.app.engine.PdfOps
 import com.pdfsmith.app.engine.PdfThumbs
 import com.pdfsmith.app.engine.UriFiles
+import com.pdfsmith.app.ui.components.AppCard
+import com.pdfsmith.app.ui.components.EmptyState
+import com.pdfsmith.app.ui.components.ResultCard
+import com.pdfsmith.app.ui.components.SectionHeader
+import com.pdfsmith.app.ui.components.ToolTopBar
+import com.pdfsmith.app.ui.theme.Radii
+import com.pdfsmith.app.ui.theme.Space
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.UUID
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OrganizeScreen() {
     val ctx = LocalContext.current
@@ -84,204 +97,326 @@ fun OrganizeScreen() {
         order = (0 until n).toList()
     }
 
-    // 从压缩页"先删几页"跳过来时，直接带上文件
     LaunchedEffect(Unit) {
-        val requested = IncomingShare.takeOrganize()
-        if (requested != null) load(requested)
+        IncomingShare.takeOrganize()?.let { load(it) }
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { picked ->
         if (picked != null) scope.launch { load(picked) }
     }
 
-    Scaffold(topBar = { ToolTopBar(stringResource(R.string.tool_organize)) }) { pad ->
-        Column(
-            Modifier.fillMaxSize().padding(pad).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { picker.launch(arrayOf("application/pdf")) },
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { ToolTopBar(stringResource(R.string.tool_organize)) }
+    ) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            // 文件选择
+            Box(Modifier.padding(horizontal = Space.md, vertical = Space.xs)) {
+                FilePickInline(
+                    uri = uri,
+                    name = name,
+                    pageCount = order.size,
                     enabled = !running
-                ) {
-                    Text(
-                        stringResource(
-                            if (uri == null) R.string.pick_pdf else R.string.pick_another
-                        )
-                    )
-                }
-                if (order.isNotEmpty()) {
-                    Text("${order.size} pages", style = MaterialTheme.typography.bodySmall)
-                }
+                ) { picker.launch(arrayOf("application/pdf")) }
             }
 
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(104.dp),
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                itemsIndexed(order) { pos, pageIndex ->
-                    val u = uri
-                    var bmp by remember(u, pageIndex) { mutableStateOf<Bitmap?>(null) }
-                    LaunchedEffect(u, pageIndex) {
-                        if (u != null) bmp = PdfThumbs.render(ctx, u, pageIndex, 220)
-                    }
-                    Card {
-                        Column(Modifier.padding(6.dp)) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(0.72f)
-                                    .background(
-                                        MaterialTheme.colorScheme.surfaceVariant,
-                                        RoundedCornerShape(6.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                bmp?.let {
-                                    Image(
-                                        it.asImageBitmap(),
-                                        contentDescription = "page ${pageIndex + 1}",
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
+            if (order.isEmpty()) {
+                Box(Modifier.fillMaxSize()) {
+                    EmptyState(
+                        icon = Icons.Outlined.PictureAsPdf,
+                        title = stringResource(R.string.tool_organize),
+                        body = stringResource(R.string.pick_pdf),
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+            } else {
+                Box(Modifier.padding(horizontal = Space.md)) {
+                    SectionHeader(
+                        "Pages",
+                        subtitle = "${order.size} pages · tap ↻ to rotate, ✕ to remove"
+                    )
+                }
+                Spacer(Modifier.height(Space.xs))
+
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(112.dp),
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = Space.md),
+                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs)
+                ) {
+                    itemsIndexed(order) { pos, pageIndex ->
+                        PageTile(
+                            uri = uri,
+                            pageIndex = pageIndex,
+                            position = pos,
+                            total = order.size,
+                            rotation = rotation[pageIndex] ?: 0,
+                            enabled = !running,
+                            onRotate = {
+                                rotation[pageIndex] = ((rotation[pageIndex] ?: 0) + 90) % 360
+                            },
+                            onRemove = {
+                                order = order.filterIndexed { i, _ -> i != pos }
+                            },
+                            onLeft = {
+                                if (pos > 0) {
+                                    val m = order.toMutableList()
+                                    val t = m[pos]; m[pos] = m[pos - 1]; m[pos - 1] = t
+                                    order = m
+                                }
+                            },
+                            onRight = {
+                                if (pos < order.lastIndex) {
+                                    val m = order.toMutableList()
+                                    val t = m[pos]; m[pos] = m[pos + 1]; m[pos + 1] = t
+                                    order = m
                                 }
                             }
-                            Text(
-                                stringResource(R.string.organize_page_label, pageIndex + 1) +
-                                    (rotation[pageIndex]?.takeIf { it != 0 }?.let { " ↻$it" } ?: ""),
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                            Row {
-                                TextButton(onClick = {
-                                    if (pos > 0) {
-                                        val m = order.toMutableList()
-                                        val t = m[pos]; m[pos] = m[pos - 1]; m[pos - 1] = t
-                                        order = m
+                        )
+                    }
+                }
+
+                // 结果
+                if (savedUri != null || error != null) {
+                    Box(Modifier.padding(Space.md)) {
+                        ResultCard(savedUri, outName, error)
+                    }
+                }
+
+                // 底部操作
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(Space.md)
+                ) {
+                    Button(
+                        onClick = {
+                            val u = uri ?: return@Button
+                            running = true; error = null; savedUri = null
+                            scope.launch {
+                                try {
+                                    val outFile = File(ctx.cacheDir, "out").apply { mkdirs() }
+                                        .resolve("org_${System.currentTimeMillis()}.pdf")
+                                    val outPages = withContext(Dispatchers.IO) {
+                                        PdfOps.reorganize(
+                                            ctx, u, order, rotation.toMap(), outFile
+                                        )
                                     }
-                                }) { Text("←", style = MaterialTheme.typography.labelSmall) }
-                                TextButton(onClick = {
-                                    if (pos < order.lastIndex) {
-                                        val m = order.toMutableList()
-                                        val t = m[pos]; m[pos] = m[pos + 1]; m[pos + 1] = t
-                                        order = m
+                                    val displayName = OutputStore.uniqueName(name, "organized")
+                                    val saved = withContext(Dispatchers.IO) {
+                                        OutputStore.save(ctx, outFile, displayName)
                                     }
-                                }) { Text("→", style = MaterialTheme.typography.labelSmall) }
+                                    savedUri = saved.uri
+                                    outName = displayName
+                                    app.db.tasks().upsert(
+                                        TaskEntity(
+                                            id = UUID.randomUUID().toString(),
+                                            type = TaskType.ORGANIZE,
+                                            outputUri = saved.uri.toString(),
+                                            displayName = displayName,
+                                            inputBytes = UriFiles.sizeOf(ctx, u).coerceAtLeast(0),
+                                            outputBytes = outFile.length(),
+                                            pageCount = outPages,
+                                            status = TaskStatus.DONE,
+                                            note = "reordered",
+                                            createdAt = System.currentTimeMillis(),
+                                            finishedAt = System.currentTimeMillis()
+                                        )
+                                    )
+                                    outFile.delete()
+                                } catch (t: Throwable) {
+                                    error = t.message ?: t::class.java.simpleName
+                                } finally {
+                                    running = false
+                                }
                             }
-                            Row {
-                                TextButton(onClick = {
-                                    rotation[pageIndex] = ((rotation[pageIndex] ?: 0) + 90) % 360
-                                }) { Text("↻", style = MaterialTheme.typography.labelSmall) }
-                                TextButton(onClick = {
-                                    order = order.filterIndexed { i, _ -> i != pos }
-                                }) { Text("✕", style = MaterialTheme.typography.labelSmall) }
-                            }
-                        }
+                        },
+                        enabled = order.isNotEmpty() && !running,
+                        shape = RoundedCornerShape(Radii.sm),
+                        contentPadding = PaddingValues(vertical = 14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            stringResource(
+                                if (running) R.string.organize_running
+                                else R.string.organize_action
+                            ),
+                            style = MaterialTheme.typography.titleMedium
+                        )
                     }
                 }
             }
-
-            Button(
-                onClick = {
-                    val u = uri ?: return@Button
-                    running = true; error = null; savedUri = null
-                    scope.launch {
-                        try {
-                            val outFile = File(ctx.cacheDir, "out").apply { mkdirs() }
-                                .resolve("org_${System.currentTimeMillis()}.pdf")
-                            val outPages = withContext(Dispatchers.IO) {
-                                PdfOps.reorganize(ctx, u, order, rotation.toMap(), outFile)
-                            }
-                            val displayName = OutputStore.uniqueName(name, "organized")
-                            val saved = withContext(Dispatchers.IO) {
-                                OutputStore.save(ctx, outFile, displayName)
-                            }
-                            savedUri = saved.uri
-                            outName = displayName
-                            app.db.tasks().upsert(
-                                TaskEntity(
-                                    id = UUID.randomUUID().toString(),
-                                    type = TaskType.ORGANIZE,
-                                    outputUri = saved.uri.toString(),
-                                    displayName = displayName,
-                                    inputBytes = UriFiles.sizeOf(ctx, u).coerceAtLeast(0),
-                                    outputBytes = outFile.length(),
-                                    pageCount = outPages,
-                                    status = TaskStatus.DONE,
-                                    note = "reordered",
-                                    createdAt = System.currentTimeMillis(),
-                                    finishedAt = System.currentTimeMillis()
-                                )
-                            )
-                            outFile.delete()
-                        } catch (t: Throwable) {
-                            error = t.message ?: t::class.java.simpleName
-                        } finally {
-                            running = false
-                        }
-                    }
-                },
-                enabled = uri != null && order.isNotEmpty() && !running,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    stringResource(
-                        if (running) R.string.organize_running else R.string.organize_action
-                    )
-                )
-            }
-
-            ResultCard(savedUri, outName, error)
         }
     }
 }
 
-/**
- * 合并 / 拆分 / 整理共用的结果卡片。
- */
 @Composable
-fun ResultCard(uri: Uri?, name: String, error: String?) {
-    val ctx = LocalContext.current
-    if (uri != null) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun FilePickInline(
+    uri: Uri?,
+    name: String,
+    pageCount: Int,
+    enabled: Boolean,
+    onPick: () -> Unit
+) {
+    AppCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    stringResource(
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q)
-                            R.string.result_saved_to else R.string.result_saved_to_legacy
-                    ),
-                    style = MaterialTheme.typography.bodySmall
+                    if (uri == null) stringResource(R.string.pick_pdf) else name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1
                 )
-                Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
-                        ctx.startActivity(OutputStore.shareIntent(uri, name))
-                    }) { Text(stringResource(R.string.action_share)) }
-                    OutlinedButton(onClick = {
-                        runCatching { ctx.startActivity(OutputStore.openIntent(uri)) }
-                    }) { Text(stringResource(R.string.action_open)) }
+                if (pageCount > 0) {
+                    Text(
+                        "$pageCount pages",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+            }
+            Button(
+                onClick = onPick,
+                enabled = enabled,
+                shape = RoundedCornerShape(Radii.xs),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(Icons.Rounded.Add, null, Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    stringResource(if (uri == null) R.string.pick_pdf else R.string.pick_another),
+                    style = MaterialTheme.typography.labelMedium
+                )
             }
         }
     }
-    error?.let {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp)) {
-                Text(
-                    stringResource(R.string.error_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.error
+}
+
+@Composable
+private fun PageTile(
+    uri: Uri?,
+    pageIndex: Int,
+    position: Int,
+    total: Int,
+    rotation: Int,
+    enabled: Boolean,
+    onRotate: () -> Unit,
+    onRemove: () -> Unit,
+    onLeft: () -> Unit,
+    onRight: () -> Unit
+) {
+    val ctx = LocalContext.current
+    var bmp by remember(uri, pageIndex) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(uri, pageIndex) {
+        if (uri != null) bmp = PdfThumbs.render(ctx, uri, pageIndex, 240)
+    }
+
+    AppCard(contentPadding = PaddingValues(6.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.74f)
+                .clip(RoundedCornerShape(Radii.xs))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            bmp?.let {
+                Image(
+                    it.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (rotation != 0) Modifier
+                                .padding(2.dp)
+                            else Modifier
+                        )
                 )
-                Text(stringResource(R.string.error_body), style = MaterialTheme.typography.bodySmall)
-                Text(it, style = MaterialTheme.typography.bodySmall,
+            }
+            // 页码角标
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(3.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+                    .padding(horizontal = 4.dp, vertical = 1.dp)
+            ) {
+                Text(
+                    "${pageIndex + 1}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            if (rotation != 0) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(3.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                ) {
+                    Text(
+                        "${rotation}°",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onLeft,
+                enabled = enabled && position > 0,
+                modifier = Modifier.size(26.dp)
+            ) {
+                Text("‹", style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(
+                onClick = onRotate,
+                enabled = enabled,
+                modifier = Modifier.size(26.dp)
+            ) {
+                Icon(
+                    Icons.Outlined.RotateRight, null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            IconButton(
+                onClick = onRemove,
+                enabled = enabled,
+                modifier = Modifier.size(26.dp)
+            ) {
+                Icon(
+                    Icons.Outlined.Close, null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
+            IconButton(
+                onClick = onRight,
+                enabled = enabled && position < total - 1,
+                modifier = Modifier.size(26.dp)
+            ) {
+                Text("›", style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
-
