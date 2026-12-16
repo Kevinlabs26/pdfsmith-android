@@ -4,31 +4,31 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -45,7 +46,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pdfsmith.app.PdfSmithApp
 import com.pdfsmith.app.R
-import com.pdfsmith.app.ui.components.ToolTopBar
 import com.pdfsmith.app.data.TaskEntity
 import com.pdfsmith.app.data.TaskStatus
 import com.pdfsmith.app.data.TaskType
@@ -53,6 +53,14 @@ import com.pdfsmith.app.engine.OutputStore
 import com.pdfsmith.app.engine.PdfCompressor
 import com.pdfsmith.app.engine.StampEngine
 import com.pdfsmith.app.engine.UriFiles
+import com.pdfsmith.app.ui.components.FilePickCard
+import com.pdfsmith.app.ui.components.NoticeCard
+import com.pdfsmith.app.ui.components.NoticeTone
+import com.pdfsmith.app.ui.components.ResultCard
+import com.pdfsmith.app.ui.components.SectionHeader
+import com.pdfsmith.app.ui.components.ToolTopBar
+import com.pdfsmith.app.ui.theme.Radii
+import com.pdfsmith.app.ui.theme.Space
 import java.io.File
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -60,7 +68,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StampScreen() {
     val ctx = LocalContext.current
@@ -73,7 +80,6 @@ fun StampScreen() {
 
     var watermarkMode by remember { mutableStateOf(true) }
 
-    // 水印参数
     var wmText by remember { mutableStateOf("CONFIDENTIAL") }
     var wmSize by remember { mutableStateOf(0.08f) }
     var wmOpacity by remember { mutableStateOf(0.18f) }
@@ -81,22 +87,18 @@ fun StampScreen() {
     var wmTiled by remember { mutableStateOf(false) }
     var wmColorIndex by remember { mutableStateOf(0) }
 
-    // 页码参数
     var pnFormatIndex by remember { mutableStateOf(1) }
     var pnPosition by remember { mutableStateOf(StampEngine.Position.BOTTOM_CENTER) }
     var pnSkipFirst by remember { mutableStateOf(true) }
     var pnStartFrom by remember { mutableStateOf("1") }
 
     var running by remember { mutableStateOf(false) }
-    var savedUri by remember { mutableStateOf<String?>(null) }
+    var savedUri by remember { mutableStateOf<Uri?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val colors = listOf(
-        Color.Gray, Color.Red, Color.Blue, Color.Black
-    )
-    val colorNames = listOf("Gray", "Red", "Blue", "Black")
-
+    val colors = listOf(Color(0xFF6B7280), Color(0xFFB3261E), Color(0xFF2557D6), Color(0xFF14161A))
+    val colorNames = listOf("Gray", "Red", "Blue", "Ink")
     val formats = listOf("{n}", "{n} / {total}", "Page {n}", "Page {n} of {total}")
 
     val latinOk = remember(wmText) { StampEngine.supportsText(wmText) }
@@ -104,73 +106,63 @@ fun StampScreen() {
     fun adopt(picked: Uri) {
         uri = picked
         name = UriFiles.displayName(ctx, picked)
-        savedUri = null
-        error = null
-        message = null
+        savedUri = null; error = null; message = null
         scope.launch {
             pageCount = withContext(Dispatchers.IO) { PdfCompressor.pageCount(ctx, picked) }
         }
     }
 
-    LaunchedEffect(Unit) {
-        IncomingShare.take().firstOrNull()?.let { adopt(it) }
-    }
+    LaunchedEffect(Unit) { IncomingShare.take().firstOrNull()?.let { adopt(it) } }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { picked ->
         if (picked != null) adopt(picked)
     }
 
-    Scaffold(topBar = { ToolTopBar(stringResource(R.string.tool_watermark)) }) { pad ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { ToolTopBar(stringResource(R.string.tool_watermark)) }
+    ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Space.md),
+            verticalArrangement = Arrangement.spacedBy(Space.sm)
         ) {
-            // 文件
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    if (uri == null) Text(stringResource(R.string.pick_pdf))
-                    else {
-                        Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
-                        Text(
-                            stringResource(
-                                R.string.file_meta,
-                                UriFiles.humanBytes(UriFiles.sizeOf(ctx, uri!!)),
-                                pageCount
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = { picker.launch(arrayOf("application/pdf")) },
-                        enabled = !running,
-                        modifier = Modifier.padding(top = 10.dp)
-                    ) {
-                        Text(stringResource(if (uri == null) R.string.pick_pdf else R.string.pick_another))
-                    }
-                }
-            }
+            FilePickCard(
+                uri = uri,
+                name = name,
+                meta = if (uri != null)
+                    stringResource(
+                        R.string.file_meta,
+                        UriFiles.humanBytes(UriFiles.sizeOf(ctx, uri!!)),
+                        pageCount
+                    ) else null,
+                enabled = !running,
+                pickLabel = stringResource(R.string.pick_pdf),
+                changeLabel = stringResource(R.string.pick_another)
+            ) { picker.launch(arrayOf("application/pdf")) }
 
-            // 模式切换
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+            // 模式
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                SegTab(
+                    label = stringResource(R.string.tool_watermark),
                     selected = watermarkMode,
-                    onClick = { watermarkMode = true },
                     enabled = !running,
-                    label = { Text(stringResource(R.string.tool_watermark)) }
-                )
-                FilterChip(
+                    modifier = Modifier.weight(1f)
+                ) { watermarkMode = true }
+                SegTab(
+                    label = stringResource(R.string.tool_pagenum),
                     selected = !watermarkMode,
-                    onClick = { watermarkMode = false },
                     enabled = !running,
-                    label = { Text(stringResource(R.string.tool_pagenum)) }
-                )
+                    modifier = Modifier.weight(1f)
+                ) { watermarkMode = false }
             }
-
-            HorizontalDivider()
 
             if (watermarkMode) {
-                // ---------------- 水印 ----------------
                 OutlinedTextField(
                     value = wmText,
                     onValueChange = { wmText = it },
@@ -178,6 +170,7 @@ fun StampScreen() {
                     singleLine = true,
                     enabled = uri != null && !running,
                     isError = !latinOk,
+                    shape = RoundedCornerShape(Radii.sm),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (!latinOk) {
@@ -188,38 +181,41 @@ fun StampScreen() {
                     )
                 }
 
-                Text(
-                    "${stringResource(R.string.wm_size)} ${(wmSize * 100).roundToInt()}%",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Slider(
-                    value = wmSize,
-                    onValueChange = { wmSize = it },
-                    valueRange = 0.03f..0.20f,
-                    enabled = !running
-                )
+                SliderRow(
+                    label = stringResource(R.string.wm_size),
+                    value = "${(wmSize * 100).roundToInt()}%"
+                ) {
+                    Slider(
+                        value = wmSize,
+                        onValueChange = { wmSize = it },
+                        valueRange = 0.03f..0.20f,
+                        enabled = !running
+                    )
+                }
 
-                Text(
-                    "${stringResource(R.string.wm_opacity)} ${(wmOpacity * 100).roundToInt()}%",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Slider(
-                    value = wmOpacity,
-                    onValueChange = { wmOpacity = it },
-                    valueRange = 0.05f..0.60f,
-                    enabled = !running
-                )
+                SliderRow(
+                    label = stringResource(R.string.wm_opacity),
+                    value = "${(wmOpacity * 100).roundToInt()}%"
+                ) {
+                    Slider(
+                        value = wmOpacity,
+                        onValueChange = { wmOpacity = it },
+                        valueRange = 0.05f..0.60f,
+                        enabled = !running
+                    )
+                }
 
-                Text(
-                    "${stringResource(R.string.wm_rotation)} ${wmAngle.roundToInt()}°",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Slider(
-                    value = wmAngle,
-                    onValueChange = { wmAngle = it },
-                    valueRange = 0f..90f,
-                    enabled = !running
-                )
+                SliderRow(
+                    label = stringResource(R.string.wm_rotation),
+                    value = "${wmAngle.roundToInt()}°"
+                ) {
+                    Slider(
+                        value = wmAngle,
+                        onValueChange = { wmAngle = it },
+                        valueRange = 0f..90f,
+                        enabled = !running
+                    )
+                }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
@@ -227,59 +223,110 @@ fun StampScreen() {
                         onCheckedChange = { wmTiled = it },
                         enabled = !running
                     )
-                    Text(stringResource(R.string.wm_tiled),
-                        style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.wm_tiled),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
 
-                Text(stringResource(R.string.wm_color), style = MaterialTheme.typography.bodySmall)
-                // 色块 + 文字标签一起给：纯色块在深色主题下看不清选中态
+                SectionHeader(stringResource(R.string.wm_color))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     colorNames.forEachIndexed { i, n ->
-                        FilterChip(
-                            selected = wmColorIndex == i,
-                            onClick = { wmColorIndex = i },
-                            enabled = !running,
-                            leadingIcon = {
-                                Box(Modifier.size(14.dp).background(colors[i], CircleShape))
-                            },
-                            label = { Text(n) }
-                        )
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(Radii.xs))
+                                .background(
+                                    if (wmColorIndex == i) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surface
+                                )
+                                .border(
+                                    1.dp,
+                                    if (wmColorIndex == i) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant,
+                                    RoundedCornerShape(Radii.xs)
+                                )
+                                .clickable(enabled = !running) { wmColorIndex = i }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(11.dp)
+                                    .clip(CircleShape)
+                                    .background(colors[i])
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                n,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (wmColorIndex == i)
+                                    MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
             } else {
-                // ---------------- 页码 ----------------
-                Text(stringResource(R.string.pn_format), style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionHeader(stringResource(R.string.pn_format))
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     formats.forEachIndexed { i, f ->
-                        FilterChip(
-                            selected = pnFormatIndex == i,
-                            onClick = { pnFormatIndex = i },
-                            enabled = !running,
-                            label = { Text(f.replace("{total}", "12").replace("{n}", "1")) }
-                        )
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(Radii.xs))
+                                .background(
+                                    if (pnFormatIndex == i) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surface
+                                )
+                                .border(
+                                    1.dp,
+                                    if (pnFormatIndex == i) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant,
+                                    RoundedCornerShape(Radii.xs)
+                                )
+                                .clickable(enabled = !running) { pnFormatIndex = i }
+                                .padding(horizontal = 7.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                f.replace("{total}", "12").replace("{n}", "1"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (pnFormatIndex == i)
+                                    MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
 
-                Text(stringResource(R.string.pn_position), style = MaterialTheme.typography.titleSmall)
+                SectionHeader(stringResource(R.string.pn_position))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     StampEngine.Position.values().forEach { p ->
-                        FilterChip(
-                            selected = pnPosition == p,
-                            onClick = { pnPosition = p },
-                            enabled = !running,
-                            label = {
-                                Text(
-                                    stringResource(
-                                        when (p) {
-                                            StampEngine.Position.BOTTOM_CENTER -> R.string.pn_pos_bottom_center
-                                            StampEngine.Position.BOTTOM_RIGHT -> R.string.pn_pos_bottom_right
-                                            StampEngine.Position.TOP_CENTER -> R.string.pn_pos_top_center
-                                            StampEngine.Position.TOP_RIGHT -> R.string.pn_pos_top_right
-                                        }
-                                    )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(Radii.xs))
+                                .background(
+                                    if (pnPosition == p) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surface
                                 )
-                            }
-                        )
+                                .clickable(enabled = !running) { pnPosition = p }
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                stringResource(
+                                    when (p) {
+                                        StampEngine.Position.BOTTOM_CENTER -> R.string.pn_pos_bottom_center
+                                        StampEngine.Position.BOTTOM_RIGHT -> R.string.pn_pos_bottom_right
+                                        StampEngine.Position.TOP_CENTER -> R.string.pn_pos_top_center
+                                        StampEngine.Position.TOP_RIGHT -> R.string.pn_pos_top_right
+                                    }
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (pnPosition == p)
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
 
@@ -289,8 +336,10 @@ fun StampScreen() {
                         onCheckedChange = { pnSkipFirst = it },
                         enabled = !running
                     )
-                    Text(stringResource(R.string.pn_skip_first),
-                        style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.pn_skip_first),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
 
                 OutlinedTextField(
@@ -299,64 +348,53 @@ fun StampScreen() {
                     label = { Text(stringResource(R.string.pn_start_from)) },
                     singleLine = true,
                     enabled = !running,
+                    shape = RoundedCornerShape(Radii.sm),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            // 执行
             Button(
                 onClick = {
                     val u = uri ?: return@Button
-                    running = true
-                    error = null
-                    message = null
-                    savedUri = null
-
+                    running = true; error = null; message = null; savedUri = null
                     scope.launch {
                         try {
                             val outFile = File(ctx.cacheDir, "out").apply { mkdirs() }
                                 .resolve("stamped_${System.currentTimeMillis()}.pdf")
-
                             val result = withContext(Dispatchers.IO) {
-                                if (watermarkMode) {
-                                    StampEngine.addWatermark(
-                                        ctx, u,
-                                        StampEngine.WatermarkOptions(
-                                            text = wmText,
-                                            opacity = wmOpacity,
-                                            sizeRatio = wmSize,
-                                            rotationDeg = wmAngle,
-                                            color = colors[wmColorIndex].toArgb(),
-                                            tiled = wmTiled
-                                        ),
-                                        outFile
-                                    )
-                                } else {
-                                    StampEngine.addPageNumbers(
-                                        ctx, u,
-                                        StampEngine.PageNumberOptions(
-                                            format = formats[pnFormatIndex],
-                                            position = pnPosition,
-                                            startFrom = pnStartFrom.toIntOrNull() ?: 1,
-                                            skipFirstPage = pnSkipFirst
-                                        ),
-                                        outFile
-                                    )
-                                }
+                                if (watermarkMode) StampEngine.addWatermark(
+                                    ctx, u,
+                                    StampEngine.WatermarkOptions(
+                                        text = wmText,
+                                        opacity = wmOpacity,
+                                        sizeRatio = wmSize,
+                                        rotationDeg = wmAngle,
+                                        color = colors[wmColorIndex].toArgb(),
+                                        tiled = wmTiled
+                                    ),
+                                    outFile
+                                ) else StampEngine.addPageNumbers(
+                                    ctx, u,
+                                    StampEngine.PageNumberOptions(
+                                        format = formats[pnFormatIndex],
+                                        position = pnPosition,
+                                        startFrom = pnStartFrom.toIntOrNull() ?: 1,
+                                        skipFirstPage = pnSkipFirst
+                                    ),
+                                    outFile
+                                )
                             }
-
                             val displayName = OutputStore.uniqueName(
                                 name, if (watermarkMode) "watermark" else "numbered"
                             )
                             val saved = withContext(Dispatchers.IO) {
                                 OutputStore.save(ctx, result.file, displayName)
                             }
-                            savedUri = saved.uri.toString()
+                            savedUri = saved.uri
                             message = ctx.getString(
                                 if (watermarkMode) R.string.wm_done else R.string.pn_done,
                                 result.pageCount
                             )
-
                             app.db.tasks().upsert(
                                 TaskEntity(
                                     id = UUID.randomUUID().toString(),
@@ -382,6 +420,8 @@ fun StampScreen() {
                 },
                 enabled = uri != null && !running &&
                     (!watermarkMode || (wmText.isNotBlank() && latinOk)),
+                shape = RoundedCornerShape(Radii.sm),
+                contentPadding = PaddingValues(vertical = 14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -391,57 +431,71 @@ fun StampScreen() {
                             watermarkMode -> R.string.wm_action
                             else -> R.string.pn_action
                         }
-                    )
+                    ),
+                    style = MaterialTheme.typography.titleMedium
                 )
             }
 
-            message?.let {
-                Card(
-                    Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(it, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+            if (savedUri != null || error != null) {
+                ResultCard(savedUri, name, error, summary = message)
             }
-
-            savedUri?.let { s ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            stringResource(R.string.result_saved_to),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = {
-                                runCatching {
-                                    ctx.startActivity(OutputStore.shareIntent(Uri.parse(s), name))
-                                }
-                            }) { Text(stringResource(R.string.action_share)) }
-                            OutlinedButton(onClick = {
-                                runCatching { ctx.startActivity(OutputStore.openIntent(Uri.parse(s))) }
-                            }) { Text(stringResource(R.string.action_open)) }
-                        }
-                    }
-                }
-            }
-
-            error?.let {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            stringResource(R.string.error_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Text(it, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
+            Spacer(Modifier.height(Space.xl))
         }
     }
 }
 
+@Composable
+private fun SliderRow(
+    label: String,
+    value: String,
+    content: @Composable () -> Unit
+) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        content()
+    }
+}
+
+@Composable
+private fun SegTab(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(Radii.sm))
+            .background(if (selected) scheme.primary else scheme.surface)
+            .border(
+                1.dp,
+                if (selected) scheme.primary else scheme.outlineVariant,
+                RoundedCornerShape(Radii.sm)
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 11.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) scheme.onPrimary else scheme.onSurface
+        )
+    }
+}

@@ -175,7 +175,7 @@ fun FillScreen() {
         if (picked != null) adopt(picked)
     }
 
-    Scaffold(topBar = { ToolTopBar(stringResource(R.string.fill_title)) }) { pad ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { ToolTopBar(stringResource(R.string.fill_title)) }) { pad ->
         Column(
             Modifier
                 .fillMaxSize()
@@ -729,4 +729,6 @@ private fun PlacementSurface(
         )
     }
 }
+
+
 

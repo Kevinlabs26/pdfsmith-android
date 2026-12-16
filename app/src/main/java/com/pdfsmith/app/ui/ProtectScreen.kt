@@ -3,28 +3,38 @@ package com.pdfsmith.app.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -41,7 +52,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pdfsmith.app.PdfSmithApp
 import com.pdfsmith.app.R
-import com.pdfsmith.app.ui.components.ToolTopBar
 import com.pdfsmith.app.data.TaskEntity
 import com.pdfsmith.app.data.TaskStatus
 import com.pdfsmith.app.data.TaskType
@@ -49,13 +59,24 @@ import com.pdfsmith.app.engine.OutputStore
 import com.pdfsmith.app.engine.PdfCompressor
 import com.pdfsmith.app.engine.SecurityEngine
 import com.pdfsmith.app.engine.UriFiles
+import com.pdfsmith.app.ui.components.AppCard
+import com.pdfsmith.app.ui.components.DetailRow
+import com.pdfsmith.app.ui.components.FilePickCard
+import com.pdfsmith.app.ui.components.IconBadge
+import com.pdfsmith.app.ui.components.NoticeCard
+import com.pdfsmith.app.ui.components.NoticeTone
+import com.pdfsmith.app.ui.components.ResultCard
+import com.pdfsmith.app.ui.components.SectionHeader
+import com.pdfsmith.app.ui.components.ToolTopBar
+import com.pdfsmith.app.ui.theme.Radii
+import com.pdfsmith.app.ui.theme.Space
+import com.pdfsmith.app.ui.theme.ToolAccent
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProtectScreen() {
     val ctx = LocalContext.current
@@ -79,19 +100,15 @@ fun ProtectScreen() {
     var allowAnnotate by remember { mutableStateOf(true) }
 
     var running by remember { mutableStateOf(false) }
-    var savedUri by remember { mutableStateOf<String?>(null) }
+    var savedUri by remember { mutableStateOf<Uri?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     fun adopt(picked: Uri) {
         uri = picked
         name = UriFiles.displayName(ctx, picked)
-        savedUri = null
-        error = null
-        message = null
-        password = ""
-        confirm = ""
-        ownerPassword = ""
+        savedUri = null; error = null; message = null
+        password = ""; confirm = ""; ownerPassword = ""
         scope.launch {
             pageCount = withContext(Dispatchers.IO) { PdfCompressor.pageCount(ctx, picked) }
             val enc = withContext(Dispatchers.IO) { SecurityEngine.isEncrypted(ctx, picked) }
@@ -100,11 +117,11 @@ fun ProtectScreen() {
         }
     }
 
-    LaunchedEffect(Unit) {
-        IncomingShare.take().firstOrNull()?.let { adopt(it) }
-    }
+    LaunchedEffect(Unit) { IncomingShare.take().firstOrNull()?.let { adopt(it) } }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { picked ->
         if (picked != null) adopt(picked)
     }
 
@@ -115,65 +132,64 @@ fun ProtectScreen() {
         else -> true
     }
 
-    Scaffold(topBar = { ToolTopBar(stringResource(R.string.protect_title)) }) { pad ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { ToolTopBar(stringResource(R.string.protect_title)) }
+    ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Space.md),
+            verticalArrangement = Arrangement.spacedBy(Space.sm)
         ) {
-            // 文件
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    if (uri == null) Text(stringResource(R.string.pick_pdf))
-                    else {
-                        Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
-                        Text(
-                            stringResource(
-                                R.string.file_meta,
-                                UriFiles.humanBytes(UriFiles.sizeOf(ctx, uri!!)),
-                                pageCount
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        locked?.let { isLocked ->
-                            Text(
-                                stringResource(
-                                    if (isLocked) R.string.protect_already_locked
-                                    else R.string.protect_not_locked
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (isLocked) MaterialTheme.colorScheme.tertiary
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = { picker.launch(arrayOf("application/pdf")) },
-                        enabled = !running,
-                        modifier = Modifier.padding(top = 10.dp)
-                    ) {
-                        Text(stringResource(if (uri == null) R.string.pick_pdf else R.string.pick_another))
-                    }
-                }
+            FilePickCard(
+                uri = uri,
+                name = name,
+                meta = if (uri != null)
+                    stringResource(
+                        R.string.file_meta,
+                        UriFiles.humanBytes(UriFiles.sizeOf(ctx, uri!!)),
+                        pageCount
+                    ) else null,
+                enabled = !running,
+                pickLabel = stringResource(R.string.pick_pdf),
+                changeLabel = stringResource(R.string.pick_another)
+            ) { picker.launch(arrayOf("application/pdf")) }
+
+            locked?.let { isLocked ->
+                NoticeCard(
+                    title = stringResource(
+                        if (isLocked) R.string.protect_already_locked
+                        else R.string.protect_not_locked
+                    ),
+                    body = if (isLocked) "Switch to Unlock to remove it."
+                    else "Switch to Lock to add one.",
+                    tone = if (isLocked) NoticeTone.Warning else NoticeTone.Info
+                )
             }
 
             // 模式
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                ModeTab(
+                    label = stringResource(R.string.protect_mode_lock),
                     selected = lockMode,
-                    onClick = { lockMode = true },
                     enabled = !running,
-                    label = { Text(stringResource(R.string.protect_mode_lock)) }
-                )
-                FilterChip(
+                    icon = Icons.Outlined.Lock,
+                    modifier = Modifier.weight(1f)
+                ) { lockMode = true }
+                ModeTab(
+                    label = stringResource(R.string.protect_mode_unlock),
                     selected = !lockMode,
-                    onClick = { lockMode = false },
                     enabled = !running,
-                    label = { Text(stringResource(R.string.protect_mode_unlock)) }
-                )
+                    icon = Icons.Outlined.LockOpen,
+                    modifier = Modifier.weight(1f)
+                ) { lockMode = false }
             }
 
-            // 密码
+            SectionHeader(if (lockMode) "New password" else "Current password")
+
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
@@ -190,6 +206,17 @@ fun ProtectScreen() {
                 visualTransformation = if (showPasswords) VisualTransformation.None
                 else PasswordVisualTransformation(),
                 isError = !lockMode && error != null,
+                trailingIcon = {
+                    IconButton(onClick = { showPasswords = !showPasswords }) {
+                        Icon(
+                            if (showPasswords) Icons.Outlined.VisibilityOff
+                            else Icons.Outlined.Visibility,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                },
+                shape = RoundedCornerShape(Radii.sm),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -203,6 +230,7 @@ fun ProtectScreen() {
                     isError = mismatch,
                     visualTransformation = if (showPasswords) VisualTransformation.None
                     else PasswordVisualTransformation(),
+                    shape = RoundedCornerShape(Radii.sm),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (mismatch) {
@@ -213,24 +241,48 @@ fun ProtectScreen() {
                     )
                 }
 
-                // 强度提示
+                // 强度指示：三个小段
                 if (password.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.protect_password) + " · " + stringResource(
-                            when (strength) {
-                                SecurityEngine.Strength.WEAK -> R.string.protect_strength_weak
-                                SecurityEngine.Strength.FAIR -> R.string.protect_strength_fair
-                                SecurityEngine.Strength.STRONG -> R.string.protect_strength_strong
-                                else -> R.string.protect_strength_empty
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            repeat(3) { i ->
+                                val active = when (strength) {
+                                    SecurityEngine.Strength.WEAK -> i == 0
+                                    SecurityEngine.Strength.FAIR -> i <= 1
+                                    SecurityEngine.Strength.STRONG -> true
+                                    else -> false
+                                }
+                                Box(
+                                    Modifier
+                                        .width(22.dp)
+                                        .height(3.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(
+                                            if (active) when (strength) {
+                                                SecurityEngine.Strength.WEAK ->
+                                                    MaterialTheme.colorScheme.error
+                                                SecurityEngine.Strength.FAIR -> ToolAccent.Amber
+                                                else -> ToolAccent.Teal
+                                            }
+                                            else MaterialTheme.colorScheme.outlineVariant
+                                        )
+                                )
                             }
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = when (strength) {
-                            SecurityEngine.Strength.WEAK -> MaterialTheme.colorScheme.error
-                            SecurityEngine.Strength.FAIR -> MaterialTheme.colorScheme.tertiary
-                            else -> MaterialTheme.colorScheme.primary
                         }
-                    )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            stringResource(
+                                when (strength) {
+                                    SecurityEngine.Strength.WEAK -> R.string.protect_strength_weak
+                                    SecurityEngine.Strength.FAIR -> R.string.protect_strength_fair
+                                    SecurityEngine.Strength.STRONG -> R.string.protect_strength_strong
+                                    else -> R.string.protect_strength_empty
+                                }
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 OutlinedTextField(
@@ -241,6 +293,7 @@ fun ProtectScreen() {
                     enabled = !running,
                     visualTransformation = if (showPasswords) VisualTransformation.None
                     else PasswordVisualTransformation(),
+                    shape = RoundedCornerShape(Radii.sm),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
@@ -248,77 +301,53 @@ fun ProtectScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
 
-            TextButton(onClick = { showPasswords = !showPasswords }) {
-                Text(
-                    stringResource(
-                        if (showPasswords) R.string.a11y_hide_password
-                        else R.string.a11y_show_password
-                    )
+                HorizontalDivider(
+                    Modifier.padding(vertical = Space.xxs),
+                    color = MaterialTheme.colorScheme.outlineVariant
                 )
-            }
-
-            // 权限（只在加锁时有意义）
-            if (lockMode) {
-                HorizontalDivider()
-                Text(
-                    stringResource(R.string.protect_perms_header),
-                    style = MaterialTheme.typography.titleSmall
-                )
+                SectionHeader(stringResource(R.string.protect_perms_header))
                 PermRow(R.string.protect_allow_print, allowPrint) { allowPrint = it }
                 PermRow(R.string.protect_allow_copy, allowCopy) { allowCopy = it }
                 PermRow(R.string.protect_allow_modify, allowModify) { allowModify = it }
                 PermRow(R.string.protect_allow_annotate, allowAnnotate) { allowAnnotate = it }
 
-                Text(
-                    stringResource(R.string.protect_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                NoticeCard(
+                    title = "AES-128",
+                    body = stringResource(R.string.protect_note),
+                    tone = NoticeTone.Info
                 )
             }
 
-            // 执行
             Button(
                 onClick = {
                     val u = uri ?: return@Button
-                    running = true
-                    error = null
-                    message = null
-                    savedUri = null
-
+                    running = true; error = null; message = null; savedUri = null
                     scope.launch {
                         try {
                             val outFile = File(ctx.cacheDir, "out").apply { mkdirs() }
                                 .resolve("secure_${System.currentTimeMillis()}.pdf")
-
                             val result = withContext(Dispatchers.IO) {
-                                if (lockMode) {
-                                    SecurityEngine.encrypt(
-                                        ctx, u, password,
-                                        ownerPassword.takeIf { it.isNotBlank() },
-                                        SecurityEngine.Permissions(
-                                            allowPrint, allowCopy, allowModify, allowAnnotate
-                                        ),
-                                        outFile
-                                    )
-                                } else {
-                                    SecurityEngine.decrypt(ctx, u, password, outFile)
-                                }
+                                if (lockMode) SecurityEngine.encrypt(
+                                    ctx, u, password,
+                                    ownerPassword.takeIf { it.isNotBlank() },
+                                    SecurityEngine.Permissions(
+                                        allowPrint, allowCopy, allowModify, allowAnnotate
+                                    ),
+                                    outFile
+                                ) else SecurityEngine.decrypt(ctx, u, password, outFile)
                             }
-
                             val displayName = OutputStore.uniqueName(
                                 name, if (lockMode) "locked" else "unlocked"
                             )
                             val saved = withContext(Dispatchers.IO) {
                                 OutputStore.save(ctx, result.file, displayName)
                             }
-                            savedUri = saved.uri.toString()
+                            savedUri = saved.uri
                             message = ctx.getString(
                                 if (lockMode) R.string.protect_done_locked
                                 else R.string.protect_done_unlocked
                             )
-
                             app.db.tasks().upsert(
                                 TaskEntity(
                                     id = UUID.randomUUID().toString(),
@@ -336,7 +365,6 @@ fun ProtectScreen() {
                             )
                             result.file.delete()
                         } catch (t: Throwable) {
-                            // 解密密码错是最常见的失败
                             error = if (!lockMode) ctx.getString(R.string.protect_unlock_wrong)
                             else (t.message ?: t::class.java.simpleName)
                         } finally {
@@ -345,6 +373,8 @@ fun ProtectScreen() {
                     }
                 },
                 enabled = canRun,
+                shape = RoundedCornerShape(Radii.sm),
+                contentPadding = PaddingValues(vertical = 14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -354,65 +384,64 @@ fun ProtectScreen() {
                             lockMode -> R.string.protect_lock_action
                             else -> R.string.protect_unlock_action
                         }
-                    )
+                    ),
+                    style = MaterialTheme.typography.titleMedium
                 )
             }
 
-            message?.let {
-                Card(
-                    Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(it, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+            if (savedUri != null || error != null) {
+                ResultCard(savedUri, name, error, summary = message)
             }
-
-            savedUri?.let { s ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            stringResource(R.string.result_saved_to),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = {
-                                runCatching {
-                                    ctx.startActivity(OutputStore.shareIntent(Uri.parse(s), name))
-                                }
-                            }) { Text(stringResource(R.string.action_share)) }
-                            OutlinedButton(onClick = {
-                                runCatching { ctx.startActivity(OutputStore.openIntent(Uri.parse(s))) }
-                            }) { Text(stringResource(R.string.action_open)) }
-                        }
-                    }
-                }
-            }
-
-            error?.let {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            stringResource(R.string.error_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Text(it, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
+            Spacer(Modifier.height(Space.xl))
         }
     }
 }
 
 @Composable
+private fun ModeTab(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(Radii.sm))
+            .background(if (selected) scheme.primary else scheme.surface)
+            .border(
+                1.dp,
+                if (selected) scheme.primary else scheme.outlineVariant,
+                RoundedCornerShape(Radii.sm)
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 11.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            icon, null,
+            Modifier.size(15.dp),
+            tint = if (selected) scheme.onPrimary else scheme.onSurfaceVariant
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) scheme.onPrimary else scheme.onSurface
+        )
+    }
+}
+
+@Composable
 private fun PermRow(labelRes: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Checkbox(checked = checked, onCheckedChange = onChange)
         Text(stringResource(labelRes), style = MaterialTheme.typography.bodyMedium)
     }
 }
-

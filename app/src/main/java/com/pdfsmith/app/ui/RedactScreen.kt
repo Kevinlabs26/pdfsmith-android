@@ -6,35 +6,43 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,7 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,7 +65,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.pdfsmith.app.PdfSmithApp
 import com.pdfsmith.app.R
-import com.pdfsmith.app.ui.components.ToolTopBar
 import com.pdfsmith.app.data.TaskEntity
 import com.pdfsmith.app.data.TaskStatus
 import com.pdfsmith.app.data.TaskType
@@ -67,6 +74,17 @@ import com.pdfsmith.app.engine.PdfThumbs
 import com.pdfsmith.app.engine.RedactEngine
 import com.pdfsmith.app.engine.RedactRegion
 import com.pdfsmith.app.engine.UriFiles
+import com.pdfsmith.app.ui.components.AppCard
+import com.pdfsmith.app.ui.components.IconBadge
+import com.pdfsmith.app.ui.components.NoticeCard
+import com.pdfsmith.app.ui.components.NoticeTone
+import com.pdfsmith.app.ui.components.ResultCard
+import com.pdfsmith.app.ui.components.SectionHeader
+import com.pdfsmith.app.ui.components.ToolTopBar
+import com.pdfsmith.app.ui.components.FilePickCard
+import com.pdfsmith.app.ui.theme.Radii
+import com.pdfsmith.app.ui.theme.Space
+import com.pdfsmith.app.ui.theme.ToolAccent
 import java.io.File
 import java.util.UUID
 import kotlin.math.abs
@@ -77,7 +95,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RedactScreen() {
     val ctx = LocalContext.current
@@ -98,7 +115,7 @@ fun RedactScreen() {
 
     var running by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
-    var savedUri by remember { mutableStateOf<String?>(null) }
+    var savedUri by remember { mutableStateOf<Uri?>(null) }
     var doneCount by remember { mutableStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -115,84 +132,70 @@ fun RedactScreen() {
         }
     }
 
-    LaunchedEffect(Unit) {
-        IncomingShare.take().firstOrNull()?.let { adopt(it) }
-    }
+    LaunchedEffect(Unit) { IncomingShare.take().firstOrNull()?.let { adopt(it) } }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { picked ->
         if (picked != null) adopt(picked)
     }
 
     val pageRegions = regions.filter { it.pageIndex == pageIndex }
 
-    Scaffold(topBar = { ToolTopBar(stringResource(R.string.redact_title)) }) { pad ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { ToolTopBar(stringResource(R.string.redact_title)) }
+    ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Space.md),
+            verticalArrangement = Arrangement.spacedBy(Space.sm)
         ) {
-            // 文件
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    if (uri == null) Text(stringResource(R.string.pick_pdf))
-                    else {
-                        Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
-                        Text(
-                            stringResource(
-                                R.string.file_meta,
-                                UriFiles.humanBytes(UriFiles.sizeOf(ctx, uri!!)),
-                                pageCount
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = { picker.launch(arrayOf("application/pdf")) },
-                        enabled = !running,
-                        modifier = Modifier.padding(top = 10.dp)
-                    ) {
-                        Text(stringResource(if (uri == null) R.string.pick_pdf else R.string.pick_another))
-                    }
-                }
-            }
+            FilePickCard(
+                uri = uri,
+                name = name,
+                meta = if (uri != null)
+                    stringResource(
+                        R.string.file_meta,
+                        UriFiles.humanBytes(UriFiles.sizeOf(ctx, uri!!)),
+                        pageCount
+                    ) else null,
+                enabled = !running,
+                pickLabel = stringResource(R.string.pick_pdf),
+                changeLabel = stringResource(R.string.pick_another)
+            ) { picker.launch(arrayOf("application/pdf")) }
 
-            // 这条说明是整个功能的核心，不能省
-            Card(
-                Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                )
-            ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        stringResource(R.string.redact_explain_title),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        stringResource(R.string.redact_explain_body),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
+            // 这是整个功能的核心说明，不能省
+            NoticeCard(
+                title = stringResource(R.string.redact_explain_title),
+                body = stringResource(R.string.redact_explain_body),
+                tone = NoticeTone.Danger,
+                icon = Icons.Outlined.Shield
+            )
 
-            // 模式
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+            // 模式切换
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                RedactModeTab(
+                    label = stringResource(R.string.redact_mode_manual),
                     selected = !bySearch,
-                    onClick = { bySearch = false },
                     enabled = !running,
-                    label = { Text(stringResource(R.string.redact_mode_manual)) }
-                )
-                FilterChip(
+                    modifier = Modifier.weight(1f)
+                ) { bySearch = false }
+                RedactModeTab(
+                    label = stringResource(R.string.redact_mode_search),
                     selected = bySearch,
-                    onClick = { bySearch = true },
                     enabled = !running,
-                    label = { Text(stringResource(R.string.redact_mode_search)) }
-                )
+                    modifier = Modifier.weight(1f)
+                ) { bySearch = true }
             }
+
             Text(
                 stringResource(
-                    if (bySearch) R.string.redact_mode_search_hint else R.string.redact_mode_manual_hint
+                    if (bySearch) R.string.redact_mode_search_hint
+                    else R.string.redact_mode_manual_hint
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -205,6 +208,10 @@ fun RedactScreen() {
                     label = { Text(stringResource(R.string.redact_search_label)) },
                     singleLine = true,
                     enabled = uri != null && !running,
+                    leadingIcon = {
+                        Icon(Icons.Outlined.Search, null, Modifier.size(17.dp))
+                    },
+                    shape = RoundedCornerShape(Radii.sm),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -213,67 +220,83 @@ fun RedactScreen() {
                         onCheckedChange = { caseSensitive = it },
                         enabled = !running
                     )
-                    Text(stringResource(R.string.redact_search_case),
-                        style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.redact_search_case),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
             }
 
-            // 页面导航 + 画布
+            // 页面导航
             if (uri != null && pageCount > 0) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    TextButton(
-                        onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) },
-                        enabled = pageIndex > 0 && !running
-                    ) { Text("←") }
                     Text(
                         stringResource(R.string.fill_page_of, pageIndex + 1, pageCount),
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    TextButton(
-                        onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) },
-                        enabled = pageIndex < pageCount - 1 && !running
-                    ) { Text("→") }
+                    Spacer(Modifier.weight(1f))
+                    PagerNav(
+                        canPrev = pageIndex > 0 && !running,
+                        canNext = pageIndex < pageCount - 1 && !running,
+                        onPrev = { pageIndex = (pageIndex - 1).coerceAtLeast(0) },
+                        onNext = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }
+                    )
                 }
 
                 if (!bySearch) {
-                    BoxDragSurface(
+                    RedactCanvas(
                         uri = uri!!,
                         pageIndex = pageIndex,
                         regions = pageRegions,
                         enabled = !running,
                         onDraw = { l, t, r, b ->
-                            if (abs(r - l) > 0.008f && abs(b - t) > 0.005f) {
-                                regions.add(
-                                    RedactRegion(pageIndex, l, t, r, b)
+                            val reg = RedactRegion(pageIndex, l, t, r, b)
+                            if (reg.isValid) regions.add(reg)
+                        }
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (pageRegions.isEmpty()) stringResource(R.string.redact_drag_hint)
+                            else stringResource(R.string.redact_region_count, pageRegions.size),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (pageRegions.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant
+                            else ToolAccent.Rose
+                        )
+                        Spacer(Modifier.weight(1f))
+                        if (pageRegions.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    val idx = regions.indexOfLast { it.pageIndex == pageIndex }
+                                    if (idx >= 0) regions.removeAt(idx)
+                                },
+                                enabled = !running,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Undo, null,
+                                    Modifier.size(15.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(onClick = {
+                                regions.removeAll { it.pageIndex == pageIndex }
+                            }, enabled = !running) {
+                                Text(
+                                    stringResource(R.string.redact_clear_page),
+                                    style = MaterialTheme.typography.labelSmall
                                 )
                             }
                         }
-                    )
-                    Text(
-                        if (pageRegions.isEmpty()) stringResource(R.string.redact_drag_hint)
-                        else stringResource(R.string.redact_region_count, pageRegions.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(
-                            onClick = {
-                                val idx = regions.indexOfLast { it.pageIndex == pageIndex }
-                                if (idx >= 0) regions.removeAt(idx)
-                            },
-                            enabled = pageRegions.isNotEmpty() && !running
-                        ) { Text(stringResource(R.string.redact_undo)) }
-                        TextButton(
-                            onClick = { regions.removeAll { it.pageIndex == pageIndex } },
-                            enabled = pageRegions.isNotEmpty() && !running
-                        ) { Text(stringResource(R.string.redact_clear_page)) }
                     }
                 }
-
-                HorizontalDivider()
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
@@ -282,8 +305,10 @@ fun RedactScreen() {
                         enabled = !running
                     )
                     Column {
-                        Text(stringResource(R.string.redact_flatten_all),
-                            style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            stringResource(R.string.redact_flatten_all),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                         Text(
                             stringResource(R.string.redact_flatten_all_hint),
                             style = MaterialTheme.typography.bodySmall,
@@ -293,34 +318,24 @@ fun RedactScreen() {
                 }
             }
 
-            // 执行
-            val canRun = uri != null && !running && (
-                regions.isNotEmpty() || (bySearch && query.isNotBlank())
-                )
+            val canRun = uri != null && !running &&
+                (regions.isNotEmpty() || (bySearch && query.isNotBlank()))
 
             Button(
                 onClick = {
                     val u = uri ?: return@Button
-                    running = true
-                    error = null
-                    savedUri = null
-                    progress = 0f
-
+                    running = true; error = null; savedUri = null; progress = 0f
                     scope.launch {
                         try {
                             val outFile = File(ctx.cacheDir, "out").apply { mkdirs() }
                                 .resolve("redacted_${System.currentTimeMillis()}.pdf")
-
                             val result = withContext(Dispatchers.IO) {
-                                if (bySearch) {
-                                    RedactEngine.redactByText(
-                                        ctx, u, query, outFile, caseSensitive
-                                    ) { p -> progress = p }
-                                } else {
-                                    RedactEngine.redact(
-                                        ctx, u, regions.toList(), outFile, flattenAll
-                                    ) { p -> progress = p }
-                                }
+                                if (bySearch) RedactEngine.redactByText(
+                                    ctx, u, query, outFile, caseSensitive
+                                ) { p -> progress = p }
+                                else RedactEngine.redact(
+                                    ctx, u, regions.toList(), outFile, flattenAll
+                                ) { p -> progress = p }
                             }
 
                             if (result.regionCount == 0) {
@@ -333,7 +348,7 @@ fun RedactScreen() {
                                 val saved = withContext(Dispatchers.IO) {
                                     OutputStore.save(ctx, result.file, displayName)
                                 }
-                                savedUri = saved.uri.toString()
+                                savedUri = saved.uri
                                 doneCount = result.regionCount
                                 app.db.tasks().upsert(
                                     TaskEntity(
@@ -360,67 +375,95 @@ fun RedactScreen() {
                     }
                 },
                 enabled = canRun,
+                shape = RoundedCornerShape(Radii.sm),
+                contentPadding = PaddingValues(vertical = 14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(stringResource(if (running) R.string.redact_running else R.string.redact_action))
+                Text(
+                    stringResource(if (running) R.string.redact_running else R.string.redact_action),
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
 
             if (running) {
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))
+                )
             }
 
-            savedUri?.let { s ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            stringResource(
-                                R.string.result_saved_to
-                            ),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            stringResource(R.string.redact_done, doneCount, pageCount),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = {
-                                runCatching {
-                                    ctx.startActivity(OutputStore.shareIntent(Uri.parse(s), name))
-                                }
-                            }) { Text(stringResource(R.string.action_share)) }
-                            OutlinedButton(onClick = {
-                                runCatching { ctx.startActivity(OutputStore.openIntent(Uri.parse(s))) }
-                            }) { Text(stringResource(R.string.action_open)) }
-                        }
-                    }
-                }
-            }
-
-            error?.let {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            stringResource(R.string.error_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Text(it, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
+            ResultCard(
+                uri = savedUri,
+                name = name,
+                error = error,
+                summary = if (savedUri != null)
+                    stringResource(R.string.redact_done, doneCount, pageCount) else null
+            )
+            Spacer(Modifier.height(Space.xl))
         }
     }
 }
 
-/**
- * 拖拽画框的页面。
- *
- * 拖的过程要实时显示一个"正在画的框"，否则用户不知道自己在画什么。
- * 用 Compose 的 offset + size 画矩形，而不是自绘 Canvas —— 这样能直接复用
- * 已放置区域的黑块样式，视觉一致。
- */
 @Composable
-private fun BoxDragSurface(
+private fun RedactModeTab(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(Radii.sm))
+            .background(if (selected) scheme.primary else scheme.surface)
+            .border(
+                1.dp,
+                if (selected) scheme.primary else scheme.outlineVariant,
+                RoundedCornerShape(Radii.sm)
+            )
+            .then(Modifier)
+            .padding(vertical = 11.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) scheme.onPrimary else scheme.onSurface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun PagerNav(
+    canPrev: Boolean,
+    canNext: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit
+) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(Radii.xs))
+            .background(MaterialTheme.colorScheme.surface)
+    ) {
+        IconButton(onClick = onPrev, enabled = canPrev, modifier = Modifier.size(32.dp)) {
+            Text("‹", style = MaterialTheme.typography.titleLarge,
+                color = if (canPrev) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outline)
+        }
+        IconButton(onClick = onNext, enabled = canNext, modifier = Modifier.size(32.dp)) {
+            Text("›", style = MaterialTheme.typography.titleLarge,
+                color = if (canNext) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outline)
+        }
+    }
+}
+
+@Composable
+private fun RedactCanvas(
     uri: Uri,
     pageIndex: Int,
     regions: List<RedactRegion>,
@@ -429,27 +472,28 @@ private fun BoxDragSurface(
 ) {
     val ctx = LocalContext.current
     var bmp by remember(uri, pageIndex) { mutableStateOf<Bitmap?>(null) }
-    var dragStart by remember { mutableStateOf<Offset?>(null) }
-    var dragEnd by remember { mutableStateOf<Offset?>(null) }
-    var boxSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    var dragStart by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    var dragEnd by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
 
     LaunchedEffect(uri, pageIndex) {
         bmp = PdfThumbs.render(ctx, uri, pageIndex, 1000)
     }
 
-    Box(
+    BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .aspectRatio(0.72f)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(Radii.sm))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant,
+                RoundedCornerShape(Radii.sm)
+            )
             .pointerInput(enabled, pageIndex) {
                 if (!enabled) return@pointerInput
-                boxSize = size
                 detectDragGestures(
-                    onDragStart = { off ->
-                        dragStart = off
-                        dragEnd = off
-                    },
+                    onDragStart = { dragStart = it; dragEnd = it },
                     onDrag = { change, _ ->
                         change.consume()
                         dragEnd = change.position
@@ -458,25 +502,23 @@ private fun BoxDragSurface(
                         val s = dragStart
                         val e = dragEnd
                         if (s != null && e != null && size.width > 0 && size.height > 0) {
-                            val l = min(s.x, e.x) / size.width
-                            val t = min(s.y, e.y) / size.height
-                            val r = max(s.x, e.x) / size.width
-                            val b = max(s.y, e.y) / size.height
                             onDraw(
-                                l.coerceIn(0f, 1f), t.coerceIn(0f, 1f),
-                                r.coerceIn(0f, 1f), b.coerceIn(0f, 1f)
+                                min(s.x, e.x) / size.width,
+                                min(s.y, e.y) / size.height,
+                                max(s.x, e.x) / size.width,
+                                max(s.y, e.y) / size.height
                             )
                         }
                         dragStart = null
                         dragEnd = null
                     },
-                    onDragCancel = {
-                        dragStart = null
-                        dragEnd = null
-                    }
+                    onDragCancel = { dragStart = null; dragEnd = null }
                 )
             }
     ) {
+        val boxW = maxWidth
+        val boxH = maxHeight
+
         bmp?.let {
             Image(
                 it.asImageBitmap(),
@@ -486,45 +528,35 @@ private fun BoxDragSurface(
             )
         }
 
-        with(LocalDensity.current) {
-            // 已放置的黑块
-            regions.forEach { r ->
-                Box(
-                    Modifier
-                        .offset {
-                            IntOffset(
-                                (r.left * boxSize.width).roundToInt(),
-                                (r.top * boxSize.height).roundToInt()
-                            )
-                        }
-                        .size(
-                            ((r.right - r.left) * boxSize.width).toDp(),
-                            ((r.bottom - r.top) * boxSize.height).toDp()
-                        )
-                        .background(Color.Black)
-                )
-            }
+        // 已放置的黑块
+        regions.forEach { r ->
+            Box(
+                Modifier
+                    .offset(x = boxW * r.left, y = boxH * r.top)
+                    .size(
+                        width = boxW * r.widthRatio,
+                        height = boxH * r.heightRatio
+                    )
+                    .background(Color.Black)
+            )
+        }
 
-            // 正在拖的框
-            val s = dragStart
-            val e = dragEnd
-            if (s != null && e != null) {
-                Box(
-                    Modifier
-                        .offset {
-                            IntOffset(
-                                min(s.x, e.x).roundToInt(),
-                                min(s.y, e.y).roundToInt()
-                            )
-                        }
-                        .size(
-                            abs(e.x - s.x).toDp(),
-                            abs(e.y - s.y).toDp()
-                        )
-                        .background(Color(0xAA000000), RoundedCornerShape(1.dp))
-                )
-            }
+        // 正在拖的框
+        val s = dragStart
+        val e = dragEnd
+        if (s != null && e != null) {
+            Box(
+                Modifier
+                    .offset(
+                        x = boxW * (min(s.x, e.x) / size.width),
+                        y = boxH * (min(s.y, e.y) / size.height)
+                    )
+                    .size(
+                        width = boxW * (abs(e.x - s.x) / size.width),
+                        height = boxH * (abs(e.y - s.y) / size.height)
+                    )
+                    .background(Color(0xBB000000))
+            )
         }
     }
 }
-
