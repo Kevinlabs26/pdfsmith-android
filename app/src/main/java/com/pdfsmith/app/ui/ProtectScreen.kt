@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pdfsmith.app.PdfSmithApp
 import com.pdfsmith.app.R
+import com.pdfsmith.app.ui.components.ToolTopBar
 import com.pdfsmith.app.data.TaskEntity
 import com.pdfsmith.app.data.TaskStatus
 import com.pdfsmith.app.data.TaskType
@@ -114,7 +115,7 @@ fun ProtectScreen() {
         else -> true
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.protect_title)) }) }) { pad ->
+    Scaffold(topBar = { ToolTopBar(stringResource(R.string.protect_title)) }) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -414,3 +415,4 @@ private fun PermRow(labelRes: Int, checked: Boolean, onChange: (Boolean) -> Unit
         Text(stringResource(labelRes), style = MaterialTheme.typography.bodyMedium)
     }
 }
+

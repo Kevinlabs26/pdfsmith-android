@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pdfsmith.app.PdfSmithApp
 import com.pdfsmith.app.R
+import com.pdfsmith.app.ui.components.ToolTopBar
 import com.pdfsmith.app.data.TaskEntity
 import com.pdfsmith.app.data.TaskStatus
 import com.pdfsmith.app.data.TaskType
@@ -74,7 +75,7 @@ fun SplitScreen() {
 
     val parsed = remember(expr, total) { PageRange.parse(expr, total) }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.tool_split)) }) }) { pad ->
+    Scaffold(topBar = { ToolTopBar(stringResource(R.string.tool_split)) }) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -177,3 +178,4 @@ fun SplitScreen() {
         }
     }
 }
+

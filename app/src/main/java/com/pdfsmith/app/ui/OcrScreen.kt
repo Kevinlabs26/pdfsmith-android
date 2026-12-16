@@ -40,6 +40,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.pdfsmith.app.PdfSmithApp
 import com.pdfsmith.app.R
+import com.pdfsmith.app.ui.components.ToolTopBar
 import com.pdfsmith.app.data.TaskEntity
 import com.pdfsmith.app.data.TaskStatus
 import com.pdfsmith.app.data.TaskType
@@ -96,7 +97,7 @@ fun OcrScreen() {
         if (picked != null) adopt(picked)
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.ocr_title)) }) }) { pad ->
+    Scaffold(topBar = { ToolTopBar(stringResource(R.string.ocr_title)) }) { pad ->
         Column(
             Modifier
                 .fillMaxSize()
@@ -314,3 +315,4 @@ fun OcrScreen() {
         }
     }
 }
+

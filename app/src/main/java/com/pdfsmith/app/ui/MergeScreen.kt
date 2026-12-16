@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pdfsmith.app.PdfSmithApp
 import com.pdfsmith.app.R
+import com.pdfsmith.app.ui.components.ToolTopBar
 import com.pdfsmith.app.data.TaskEntity
 import com.pdfsmith.app.data.TaskStatus
 import com.pdfsmith.app.data.TaskType
@@ -73,7 +74,7 @@ fun MergeScreen() {
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.tool_merge)) }) }) { pad ->
+    Scaffold(topBar = { ToolTopBar(stringResource(R.string.tool_merge)) }) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -223,3 +224,4 @@ fun MergeScreen() {
         }
     }
 }
+

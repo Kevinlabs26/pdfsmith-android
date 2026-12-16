@@ -61,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import androidx.work.getWorkInfoByIdFlow
 import androidx.work.workDataOf
 import com.pdfsmith.app.R
 import com.pdfsmith.app.engine.PdfCompressor
@@ -88,6 +87,7 @@ import com.pdfsmith.app.work.CompressWorker.Companion.KEY_SRC
 import com.pdfsmith.app.work.CompressWorker.Companion.KEY_TARGET
 import com.pdfsmith.app.work.CompressWorker.Companion.KEY_TIER
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -116,8 +116,6 @@ private data class Outcome(
 fun CompressScreen() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val nav = androidx.navigation.compose.rememberNavController()
-
     var uri by remember { mutableStateOf<Uri?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     var srcBytes by rememberSaveable { mutableStateOf(-1L) }

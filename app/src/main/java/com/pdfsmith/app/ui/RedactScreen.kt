@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.pdfsmith.app.PdfSmithApp
 import com.pdfsmith.app.R
+import com.pdfsmith.app.ui.components.ToolTopBar
 import com.pdfsmith.app.data.TaskEntity
 import com.pdfsmith.app.data.TaskStatus
 import com.pdfsmith.app.data.TaskType
@@ -124,7 +125,7 @@ fun RedactScreen() {
 
     val pageRegions = regions.filter { it.pageIndex == pageIndex }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.redact_title)) }) }) { pad ->
+    Scaffold(topBar = { ToolTopBar(stringResource(R.string.redact_title)) }) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -526,3 +527,4 @@ private fun BoxDragSurface(
         }
     }
 }
+

@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.pdfsmith.app.PdfSmithApp
 import com.pdfsmith.app.R
+import com.pdfsmith.app.ui.components.ToolTopBar
 import com.pdfsmith.app.data.TaskEntity
 import com.pdfsmith.app.data.TaskStatus
 import com.pdfsmith.app.data.TaskType
@@ -174,7 +175,7 @@ fun FillScreen() {
         if (picked != null) adopt(picked)
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.fill_title)) }) }) { pad ->
+    Scaffold(topBar = { ToolTopBar(stringResource(R.string.fill_title)) }) { pad ->
         Column(
             Modifier
                 .fillMaxSize()
@@ -728,3 +729,4 @@ private fun PlacementSurface(
         )
     }
 }
+
